@@ -2,9 +2,13 @@ export interface ThemeTokens {
   navy: string;
   navyMid: string;
   powder: string;
+  powderDeep: string;
   frost: string;
   coral: string;
+  coralDeep: string;
   surface: string;
+  success: string;
+  muted: string;
 }
 
 export function getThemeTokens(): ThemeTokens {
@@ -13,9 +17,13 @@ export function getThemeTokens(): ThemeTokens {
       navy: '',
       navyMid: '',
       powder: '',
+      powderDeep: '',
       frost: '',
       coral: '',
+      coralDeep: '',
       surface: '',
+      success: '',
+      muted: '',
     };
   }
   const styles = getComputedStyle(document.documentElement);
@@ -23,9 +31,13 @@ export function getThemeTokens(): ThemeTokens {
     navy: styles.getPropertyValue('--fv-navy').trim(),
     navyMid: styles.getPropertyValue('--fv-navy-mid').trim(),
     powder: styles.getPropertyValue('--fv-powder').trim(),
+    powderDeep: styles.getPropertyValue('--fv-powder-deep').trim(),
     frost: styles.getPropertyValue('--fv-frost').trim(),
     coral: styles.getPropertyValue('--fv-coral').trim(),
+    coralDeep: styles.getPropertyValue('--fv-coral-deep').trim(),
     surface: styles.getPropertyValue('--fv-surface').trim(),
+    success: styles.getPropertyValue('--fv-success').trim(),
+    muted: styles.getPropertyValue('--fv-muted').trim(),
   };
 }
 

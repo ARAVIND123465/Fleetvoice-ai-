@@ -140,7 +140,7 @@ export default function FleetIntelligencePage(): JSX.Element {
       </section>
 
       {/* Reuse existing simulated FleetMap and Insights charts */}
-      <FleetMap />
+      <FleetMap activeVehicleId={selectedVehicleId} onActiveVehicleChange={setSelectedVehicleId} />
       <Insights />
       <FinalCTA />
     </>

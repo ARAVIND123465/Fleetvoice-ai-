@@ -49,7 +49,7 @@ describe('NavBar', () => {
     );
   });
 
-  it('opens mobile Sheet navigation and triggers Sign In placeholder', async () => {
+  it('opens mobile Sheet navigation and renders Sign In route link', async () => {
     const user = userEvent.setup();
     const onOpenPlaceholder = vi.fn();
     render(
@@ -62,11 +62,7 @@ describe('NavBar', () => {
     await user.click(menuButton);
 
     expect(screen.getByText('Voice AI for Logistics Operations.')).toBeInTheDocument();
-    const signInButtons = screen.getAllByRole('button', { name: 'Sign In' });
-    await user.click(signInButtons[signInButtons.length - 1]);
-
-    expect(onOpenPlaceholder).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Sign In to FleetVoice AI' }),
-    );
+    const signInLinks = screen.getAllByRole('link', { name: 'Sign In' });
+    expect(signInLinks[signInLinks.length - 1]).toHaveAttribute('href', '/login');
   });
 });

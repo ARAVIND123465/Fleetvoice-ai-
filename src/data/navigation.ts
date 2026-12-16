@@ -41,9 +41,10 @@ export interface NavDirectLink {
 
 export const SIGN_IN_PLACEHOLDER: PlaceholderPageInfo = {
   title: 'Sign In to FleetVoice AI',
-  category: 'Workspace Access Placeholder',
+  category: 'Simulated Auth Preview',
   description:
-    'Fleet operator authentication and single sign-on are not connected in this front-end preview.',
+    'Fleet operator authentication and single sign-on are not connected in this front-end preview. Simulate email verification below to start or resume onboarding.',
+  showSimulateVerify: true,
 };
 
 export const NAV_DROPDOWNS: ReadonlyArray<NavDropdownGroup> = [

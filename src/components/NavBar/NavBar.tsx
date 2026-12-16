@@ -22,7 +22,6 @@ import {
 import {
   NAV_DIRECT_LINKS,
   NAV_DROPDOWNS,
-  SIGN_IN_PLACEHOLDER,
   type NavDropdownGroup,
   type NavDropdownItem,
   type NavIconKey,
@@ -350,16 +349,13 @@ export function NavBar({ onOpenPlaceholder }: NavBarProps): JSX.Element {
 
           {/* Right: Enterprise SaaS CTAs + Mobile trigger */}
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenPlaceholder(SIGN_IN_PLACEHOLDER);
-              }}
+            <Link
+              to="/login"
+              onClick={() => setOpenMenu(null)}
               className="hidden min-h-[40px] items-center rounded-[10px] px-3 py-2 text-[13px] font-semibold text-navy-muted transition-colors hover:bg-frost hover:text-navy lg:inline-flex"
             >
               Sign In
-            </button>
+            </Link>
 
             <Link
               to="/demo"
@@ -368,7 +364,10 @@ export function NavBar({ onOpenPlaceholder }: NavBarProps): JSX.Element {
               Book a Demo
             </Link>
 
-            <Link to="/demo" className="btn-primary hidden min-h-[40px] px-4 py-2 lg:inline-flex">
+            <Link
+              to="/onboarding"
+              className="btn-primary hidden min-h-[40px] px-4 py-2 lg:inline-flex"
+            >
               Get Started
             </Link>
 
@@ -447,16 +446,13 @@ export function NavBar({ onOpenPlaceholder }: NavBarProps): JSX.Element {
                   ))}
 
                   <div className="mt-3 flex flex-col gap-2 border-t border-navy/15 pt-4">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSheetOpen(false);
-                        onOpenPlaceholder(SIGN_IN_PLACEHOLDER);
-                      }}
-                      className="min-h-[44px] rounded-[10px] border border-navy/15 bg-surface px-4 py-2.5 text-sm font-semibold text-navy"
+                    <Link
+                      to="/login"
+                      onClick={() => setSheetOpen(false)}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-navy/15 bg-surface px-4 py-2.5 text-sm font-semibold text-navy"
                     >
                       Sign In
-                    </button>
+                    </Link>
                     <Link
                       to="/demo"
                       onClick={() => setSheetOpen(false)}
@@ -465,7 +461,7 @@ export function NavBar({ onOpenPlaceholder }: NavBarProps): JSX.Element {
                       Book a Demo
                     </Link>
                     <Link
-                      to="/demo"
+                      to="/onboarding"
                       onClick={() => setSheetOpen(false)}
                       className="btn-primary w-full"
                     >

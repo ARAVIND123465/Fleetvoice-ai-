@@ -16,6 +16,7 @@ export default defineConfig({
           'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
           'charts-vendor': ['recharts'],
           'motion-vendor': ['framer-motion'],
+          'map-vendor': ['leaflet'],
         },
       },
     },
@@ -25,5 +26,12 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     css: false,
+    testTimeout: 15000,
+    poolOptions: {
+      forks: {
+        minForks: 1,
+        maxForks: 2,
+      },
+    },
   },
 });

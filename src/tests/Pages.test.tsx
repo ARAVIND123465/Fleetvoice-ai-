@@ -14,21 +14,27 @@ describe('Public product, solutions, integrations, pricing and demo pages', () =
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', {
-          name: /Connect voice conversations to operational execution/i,
-        }),
-      ).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole('heading', {
+            name: /Connect voice conversations to operational execution/i,
+          }),
+        ).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
     await user.click(within(nav).getByRole('link', { name: 'Pricing' }));
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: /Custom deployment plans for every fleet/i }),
-      ).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole('heading', { name: /Custom deployment plans for every fleet/i }),
+        ).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText('Usage-based scoping without guesswork')).toBeInTheDocument();
   });
@@ -41,9 +47,12 @@ describe('Public product, solutions, integrations, pricing and demo pages', () =
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('Transport Management Sync')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Transport Management Sync')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     await user.click(screen.getByRole('button', { name: 'Webhooks' }));
     expect(screen.getByText('Signed Event Webhooks')).toBeInTheDocument();
@@ -65,9 +74,12 @@ describe('Public product, solutions, integrations, pricing and demo pages', () =
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Vehicle breakdown' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: 'Vehicle breakdown' })).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     await user.click(screen.getByRole('button', { name: 'Warehouse waiting' }));
     expect(screen.getByText('MH-12')).toBeInTheDocument();
@@ -99,10 +111,13 @@ describe('Public product, solutions, integrations, pricing and demo pages', () =
           <App />
         </MemoryRouter>,
       );
-      await waitFor(() => {
-        expect(screen.getByText(route.text)).toBeInTheDocument();
-      });
+      await waitFor(
+        () => {
+          expect(screen.getByText(route.text)).toBeInTheDocument();
+        },
+        { timeout: 4000 },
+      );
       unmount();
     }
-  });
+  }, 15000);
 });

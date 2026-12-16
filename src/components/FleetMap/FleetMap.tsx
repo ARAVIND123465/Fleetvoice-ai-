@@ -1,42 +1,73 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
-import { SIMULATED_BREAKDOWN_PIN } from '@/data/map';
+import { LocateFixed, X } from 'lucide-react';
+import { SIMULATED_MAP_VEHICLES } from '@/data/map';
 import { useReducedMotion } from '@/hooks';
 import { cn } from '@/lib/utils';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { Reveal } from '@/components/common/Reveal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export function FleetMap(): JSX.Element {
-  const reducedMotion = useReducedMotion();
-  const [cardOpen, setCardOpen] = useState<boolean>(false);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const pinButtonRef = useRef<HTMLButtonElement>(null);
+const LazyRealWorldMapCanvas = lazy(() => import('./RealWorldMapCanvas'));
 
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg || typeof svg.pauseAnimations !== 'function') return;
-    if (reducedMotion) svg.pauseAnimations();
-    else svg.unpauseAnimations();
-  }, [reducedMotion]);
+interface FleetMapProps {
+  activeVehicleId?: string;
+  onActiveVehicleChange?: (vehicleId: string) => void;
+}
+
+function MapLoadingFallback(): JSX.Element {
+  return (
+    <div
+      role="status"
+      aria-label="Loading fleet map"
+      className="grid h-[340px] w-full place-items-center bg-frost text-sm text-navy-muted sm:h-[400px]"
+    >
+      Loading interactive fleet map…
+    </div>
+  );
+}
+
+export function FleetMap({ activeVehicleId, onActiveVehicleChange }: FleetMapProps): JSX.Element {
+  const reducedMotion = useReducedMotion();
+  const [internalVehicleId, setInternalVehicleId] = useState<string>(
+    SIMULATED_MAP_VEHICLES[0].vehicleId,
+  );
+  const [cardOpen, setCardOpen] = useState<boolean>(false);
+  const [fitAllTrigger, setFitAllTrigger] = useState<number>(1);
+  const summaryTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const selectedVehicleId = activeVehicleId ?? internalVehicleId;
+  const selectedVehicle =
+    SIMULATED_MAP_VEHICLES.find((v) => v.vehicleId === selectedVehicleId) ??
+    SIMULATED_MAP_VEHICLES[0];
 
   useEffect(() => {
     if (!cardOpen) return;
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         setCardOpen(false);
-        pinButtonRef.current?.focus();
+        summaryTriggerRef.current?.focus();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [cardOpen]);
 
+  const handleSelectVehicle = (vehicleId: string, openDetails = true): void => {
+    if (onActiveVehicleChange) {
+      onActiveVehicleChange(vehicleId);
+    } else {
+      setInternalVehicleId(vehicleId);
+    }
+    setFitAllTrigger(0);
+    if (openDetails) setCardOpen(true);
+  };
+
   const closeCard = (restoreFocus: boolean): void => {
     setCardOpen(false);
     if (restoreFocus) {
-      pinButtonRef.current?.focus();
+      summaryTriggerRef.current?.focus();
     }
   };
 
@@ -56,97 +87,72 @@ export function FleetMap(): JSX.Element {
           </h2>
         </Reveal>
         <Reveal delay={0.08}>
-          <p className="mb-9 mt-3 max-w-[580px] text-[17px] text-navy-muted">
+          <p className="mb-7 mt-3 max-w-[600px] text-[17px] text-navy-muted">
             When a vehicle stops unexpectedly, FleetVoice AI calls the driver, notifies the depot
-            and updates the customer ETA. Select the breakdown pin to inspect incident details.
+            and updates the customer ETA. Select any fleet pin on the map to inspect incident
+            details.
           </p>
         </Reveal>
 
+        {/* Accessible vehicle selector & reset view toolbar */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Simulated fleet vehicles">
+            {SIMULATED_MAP_VEHICLES.map((vehicle) => {
+              const active = vehicle.vehicleId === selectedVehicle.vehicleId;
+              return (
+                <button
+                  key={vehicle.vehicleId}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Focus ${vehicle.vehicleId} (${vehicle.status}) on fleet map`}
+                  onClick={() => handleSelectVehicle(vehicle.vehicleId, true)}
+                  className={cn(
+                    'inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all',
+                    active
+                      ? 'border-navy bg-navy text-surface'
+                      : 'border-navy/15 bg-surface text-navy hover:bg-frost',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'h-2.5 w-2.5 rounded-full',
+                      vehicle.severity === 'coral' && 'bg-coral',
+                      vehicle.severity === 'powder' && 'bg-powder',
+                      vehicle.severity === 'success' && 'bg-success',
+                    )}
+                  />
+                  <span>
+                    {vehicle.vehicleId} · {vehicle.status}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setFitAllTrigger((prev) => prev + 1)}
+          >
+            <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+            All 4 vehicles
+          </Button>
+        </div>
+
         <Reveal>
-          <div className="relative overflow-hidden rounded-[22px] border border-navy/15 bg-surface">
-            <div className="relative w-full">
-              <svg
-                ref={svgRef}
-                viewBox="0 0 640 300"
-                role="img"
-                aria-label="Simulated route map from Depot to Customer with truck moving along route and breakdown pin at KA-01"
-                className="block h-auto w-full"
-              >
-                <rect width="640" height="300" fill="var(--fv-surface)" />
-                <g stroke="var(--fv-dot)" strokeWidth="1">
-                  <path d="M0 60H640M0 130H640M0 200H640M0 270H640M100 0V300M240 0V300M380 0V300M520 0V300" />
-                </g>
-
-                <path
-                  id="fleet-route-path"
-                  d="M40 240 C150 240 170 120 280 130 S440 60 600 70"
-                  fill="none"
-                  stroke="var(--fv-navy)"
-                  strokeWidth="3"
-                  strokeDasharray="6 8"
-                  className={cn(!reducedMotion && 'animate-dash-move')}
+          <div className="relative overflow-hidden rounded-[22px] border border-navy/15 bg-surface shadow-[0_24px_48px_rgba(11,20,38,0.1)]">
+            <ErrorBoundary fallback={<MapLoadingFallback />}>
+              <Suspense fallback={<MapLoadingFallback />}>
+                <LazyRealWorldMapCanvas
+                  selectedVehicleId={selectedVehicle.vehicleId}
+                  fitAllTrigger={fitAllTrigger}
+                  reducedMotion={reducedMotion}
+                  onSelectVehicle={(id) => handleSelectVehicle(id, true)}
                 />
-
-                <circle cx="40" cy="240" r="9" fill="var(--fv-navy)" />
-                <text x="54" y="262" fontSize="12" fontWeight="600" fill="var(--fv-muted)">
-                  Depot
-                </text>
-
-                <circle cx="600" cy="70" r="9" fill="var(--fv-success)" />
-                <text x="530" y="52" fontSize="12" fontWeight="600" fill="var(--fv-muted)">
-                  Customer
-                </text>
-
-                <circle
-                  cx="280"
-                  cy="130"
-                  r="10"
-                  fill="var(--fv-coral)"
-                  className={cn(
-                    'origin-center [transform-box:fill-box]',
-                    !reducedMotion && 'animate-ping-ring',
-                  )}
-                />
-                <circle
-                  cx="280"
-                  cy="130"
-                  r="8"
-                  fill="var(--fv-coral)"
-                  stroke="var(--fv-navy)"
-                  strokeWidth="2"
-                />
-                <text x="216" y="106" fontSize="12" fontWeight="700" fill="var(--fv-navy)">
-                  Breakdown · {SIMULATED_BREAKDOWN_PIN.vehicleId}
-                </text>
-
-                <g aria-hidden="true">
-                  <rect x="-14" y="-9" width="28" height="18" rx="5" fill="var(--fv-navy)" />
-                  <circle cx="-8" cy="10" r="3.5" fill="var(--fv-muted)" />
-                  <circle cx="8" cy="10" r="3.5" fill="var(--fv-muted)" />
-                  <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
-                    <mpath href="#fleet-route-path" />
-                  </animateMotion>
-                </g>
-              </svg>
-
-              <button
-                ref={pinButtonRef}
-                type="button"
-                aria-expanded={cardOpen}
-                aria-controls="pin-summary-card"
-                aria-label="View simulated breakdown incident details for KA-01"
-                onClick={() => setCardOpen((prev) => !prev)}
-                className="group absolute left-[43.75%] top-[43.33%] z-10 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'h-[18px] w-[18px] rounded-full border-2 border-navy bg-coral transition-all duration-200 group-hover:scale-125 group-hover:shadow-[0_0_0_6px_rgba(255,122,89,0.35)]',
-                    cardOpen && 'scale-125 shadow-[0_0_0_6px_rgba(255,122,89,0.35)]',
-                  )}
-                />
-              </button>
-            </div>
+              </Suspense>
+            </ErrorBoundary>
 
             <AnimatePresence>
               {cardOpen ? (
@@ -158,13 +164,18 @@ export function FleetMap(): JSX.Element {
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
                   transition={{ duration: 0.2 }}
-                  className="z-20 border-t border-navy/15 bg-surface p-4 md:absolute md:bottom-14 md:right-4 md:w-[350px] md:rounded-2xl md:border md:shadow-[0_22px_48px_rgba(11,20,38,0.2)]"
+                  className="z-20 border-t border-navy/15 bg-surface p-4 md:absolute md:bottom-16 md:right-4 md:w-[360px] md:rounded-2xl md:border md:shadow-[0_22px_48px_rgba(11,20,38,0.22)]"
                 >
                   <div className="mb-2 flex items-start justify-between gap-3">
                     <div>
-                      <Badge>Simulated call summary</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge>Simulated call summary</Badge>
+                        <span className="text-[11px] font-bold text-navy-muted">
+                          {selectedVehicle.shipmentId}
+                        </span>
+                      </div>
                       <h3 className="mt-1.5 font-display text-lg font-semibold text-navy">
-                        {SIMULATED_BREAKDOWN_PIN.vehicleId} · {SIMULATED_BREAKDOWN_PIN.location}
+                        {selectedVehicle.vehicleId} · {selectedVehicle.location}
                       </h3>
                     </div>
                     <button
@@ -177,28 +188,35 @@ export function FleetMap(): JSX.Element {
                     </button>
                   </div>
 
-                  <p className="text-[13px] text-navy-muted">{SIMULATED_BREAKDOWN_PIN.summary}</p>
+                  <p className="text-[13px] text-navy-muted">{selectedVehicle.summary}</p>
 
                   <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+                    <dt className="font-semibold text-navy-muted">Corridor</dt>
+                    <dd className="text-navy">{selectedVehicle.corridor}</dd>
                     <dt className="font-semibold text-navy-muted">Language</dt>
-                    <dd className="text-navy">{SIMULATED_BREAKDOWN_PIN.language}</dd>
-                    <dt className="font-semibold text-navy-muted">Recovery</dt>
-                    <dd className="text-navy">{SIMULATED_BREAKDOWN_PIN.depotAction}</dd>
+                    <dd className="text-navy">{selectedVehicle.language}</dd>
+                    <dt className="font-semibold text-navy-muted">Action</dt>
+                    <dd className="text-navy">{selectedVehicle.depotAction}</dd>
                     <dt className="font-semibold text-navy-muted">Customer ETA</dt>
-                    <dd className="text-navy">{SIMULATED_BREAKDOWN_PIN.customerUpdate}</dd>
+                    <dd className="text-navy">{selectedVehicle.customerUpdate}</dd>
                     <dt className="font-semibold text-navy-muted">Dispatch sync</dt>
-                    <dd className="text-navy">{SIMULATED_BREAKDOWN_PIN.systemSync}</dd>
+                    <dd className="text-navy">{selectedVehicle.systemSync}</dd>
                   </dl>
                 </motion.div>
               ) : null}
             </AnimatePresence>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-navy/10 bg-frost/70 px-4 py-3 text-[13px] text-navy-muted">
-              <span>Simulated route and GPS exception pin for illustration.</span>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-navy/10 bg-frost/75 px-4 py-3 text-[13px] text-navy-muted">
+              <span>
+                Simulated routes and GPS pins on real-world street map tiles for illustration.
+              </span>
               <Button
+                ref={summaryTriggerRef}
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-expanded={cardOpen}
+                aria-controls="pin-summary-card"
                 onClick={() => setCardOpen((prev) => !prev)}
               >
                 {cardOpen ? 'Hide Incident Details' : 'View Incident Details'}
