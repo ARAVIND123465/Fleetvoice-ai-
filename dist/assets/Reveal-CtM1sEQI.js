@@ -1,0 +1,1 @@
+import{j as i,m as n}from"./motion-vendor-C0Tuw2oL.js";import{u as r}from"./index-CVB57N6C.js";function d({children:o,delay:e=0,className:t}){return r()?i.jsx("div",{className:t,children:o}):i.jsx(n.div,{initial:{opacity:0,y:28},whileInView:{opacity:1,y:0},viewport:{once:!0,amount:.2},transition:{duration:.65,delay:e,ease:[.2,.8,.2,1]},className:t,children:o})}export{d as R};
