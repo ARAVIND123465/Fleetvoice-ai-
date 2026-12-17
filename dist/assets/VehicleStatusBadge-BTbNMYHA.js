@@ -1,0 +1,1 @@
+import{j as a}from"./motion-vendor-C0Tuw2oL.js";import{H as n}from"./index-p4BwFIxx.js";const o={Available:"success",Assigned:"navy","In transit":"navy",Idle:"powder","At warehouse":"powder","Under maintenance":"coral","Breakdown reported":"coral",Inactive:"powder"};function d({status:e,className:r}){return a.jsx(n,{tone:o[e],className:r,children:e})}export{d as V};

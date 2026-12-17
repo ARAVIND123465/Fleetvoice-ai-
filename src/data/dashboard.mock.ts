@@ -21,19 +21,19 @@ export const QUICK_ACTIONS_LIST: ReadonlyArray<QuickActionItem> = [
     id: 'qa-vehicle',
     label: 'Add Vehicle',
     description: 'Open fleet directory and unit registration.',
-    to: '/app/fleet',
+    to: '/app/fleet/create',
   },
   {
     id: 'qa-driver',
     label: 'Add Driver',
     description: 'Manage driver roster and spoken languages.',
-    to: '/app/drivers',
+    to: '/app/drivers/create',
   },
   {
     id: 'qa-shipment',
     label: 'Create Shipment',
     description: 'Schedule freight leg and customer SLA.',
-    to: '/app/shipments',
+    to: '/app/shipments/create',
   },
   {
     id: 'qa-incident',

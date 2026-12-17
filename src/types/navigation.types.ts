@@ -6,6 +6,8 @@ export type AppNavIconKey =
   | 'truck'
   | 'users'
   | 'package'
+  | 'route'
+  | 'building-2'
   | 'map-pin'
   | 'alert-triangle'
   | 'workflow'

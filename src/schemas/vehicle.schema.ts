@@ -39,9 +39,7 @@ export const vehicleFormSchema = z.object({
   region: z.enum(['Karnataka & South', 'Tamil Nadu', 'Telangana & Deccan', 'Kerala']),
   homeDepot: z.string().trim().min(2, 'Home depot is required.'),
   requiredLicenseCategory: z.enum(['HMV', 'LMV', 'Reefer-Certified', 'Hazmat-Trailer']),
-  registrationExpiry: z
-    .string()
-    .regex(isoDatePattern, 'Enter a valid date (YYYY-MM-DD).'),
+  registrationExpiry: z.string().regex(isoDatePattern, 'Enter a valid date (YYYY-MM-DD).'),
   insuranceExpiry: z.string().regex(isoDatePattern, 'Enter a valid date (YYYY-MM-DD).'),
   fitnessExpiry: z.string().regex(isoDatePattern, 'Enter a valid date (YYYY-MM-DD).'),
   permitExpiry: z.string().regex(isoDatePattern, 'Enter a valid date (YYYY-MM-DD).'),

@@ -1,4 +1,8 @@
-import type { MaintenanceCategory, MaintenanceRecord, MaintenanceStatus } from '@/types/maintenance.types';
+import type {
+  MaintenanceCategory,
+  MaintenanceRecord,
+  MaintenanceStatus,
+} from '@/types/maintenance.types';
 
 export const MAINTENANCE_CATEGORIES: ReadonlyArray<MaintenanceCategory> = [
   'Preventive service',

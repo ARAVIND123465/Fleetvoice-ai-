@@ -79,13 +79,17 @@ export function VehicleDetailDrawer({ vehicle, onClose }: VehicleDetailDrawerPro
 
             <div className="flex flex-wrap gap-2">
               <Link
-                to="/app/fleet"
+                to={`/app/fleet/${vehicle.id}`}
                 onClick={onClose}
                 className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-1')}
               >
-                Fleet Directory
+                Vehicle Profile
               </Link>
-              <Link to="/app/tracking" onClick={onClose} className="btn-primary flex-1 text-xs">
+              <Link
+                to={`/app/tracking/vehicles/${vehicle.id}`}
+                onClick={onClose}
+                className="btn-primary flex-1 text-xs"
+              >
                 Open Live Tracking
               </Link>
             </div>

@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Building2,
   CreditCard,
   FileText,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   Package,
   PhoneCall,
   Plug,
+  Route,
   Settings,
   ShieldCheck,
   TrendingUp,
@@ -54,6 +56,10 @@ export function AppNavIcon({
       return <Users className={cls} aria-hidden="true" />;
     case 'package':
       return <Package className={cls} aria-hidden="true" />;
+    case 'route':
+      return <Route className={cls} aria-hidden="true" />;
+    case 'building-2':
+      return <Building2 className={cls} aria-hidden="true" />;
     case 'map-pin':
       return <MapPin className={cls} aria-hidden="true" />;
     case 'alert-triangle':

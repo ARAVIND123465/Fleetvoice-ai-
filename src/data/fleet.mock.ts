@@ -295,8 +295,11 @@ export const FLEET_VEHICLE_STATUSES: ReadonlyArray<
   'Inactive',
 ];
 
-export const OWNERSHIP_TYPES: ReadonlyArray<import('@/types/fleet.types').VehicleOwnershipType> =
-  ['Company-owned', 'Leased', 'Third-party'];
+export const OWNERSHIP_TYPES: ReadonlyArray<import('@/types/fleet.types').VehicleOwnershipType> = [
+  'Company-owned',
+  'Leased',
+  'Third-party',
+];
 
 export const FUEL_TYPES: ReadonlyArray<import('@/types/fleet.types').FuelType> = [
   'Diesel',

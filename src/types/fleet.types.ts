@@ -1,20 +1,11 @@
 export type OperationalRegion =
-  | 'All Regions'
-  | 'Karnataka & South'
-  | 'Tamil Nadu'
-  | 'Telangana & Deccan'
-  | 'Kerala';
+  'All Regions' | 'Karnataka & South' | 'Tamil Nadu' | 'Telangana & Deccan' | 'Kerala';
 
 export type WorkspaceRegion = Exclude<OperationalRegion, 'All Regions'>;
 
 // Control Tower map statuses (preserved for dashboard compatibility)
 export type VehicleStatus =
-  | 'In transit'
-  | 'Idle'
-  | 'Delayed'
-  | 'Breakdown'
-  | 'At warehouse'
-  | 'Delivery completed';
+  'In transit' | 'Idle' | 'Delayed' | 'Breakdown' | 'At warehouse' | 'Delivery completed';
 
 export interface MapHubNode {
   id: string;

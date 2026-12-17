@@ -73,11 +73,11 @@ export function ShipmentDetailDrawer({
             </dl>
 
             <Link
-              to="/app/shipments"
+              to={`/app/shipments/${shipment.id}`}
               onClick={onClose}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'w-full')}
             >
-              Open Shipment Management Module
+              Inspect Full Shipment Timeline
             </Link>
           </div>
         ) : null}

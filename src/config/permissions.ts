@@ -50,6 +50,9 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, ReadonlyArray<Organizati
   '/app/fleet': DISPATCH_ROLES,
   '/app/drivers': DISPATCH_ROLES,
   '/app/shipments': ALL_ORG_ROLES,
+  '/app/trips': DISPATCH_ROLES,
+  '/app/customers': ALL_ORG_ROLES,
+  '/app/warehouses': ALL_ORG_ROLES,
   '/app/tracking': ALL_ORG_ROLES,
   '/app/incidents': DISPATCH_ROLES,
   '/app/workflows': OPERATIONS_MANAGERS,
@@ -75,6 +78,27 @@ export function canRoleAccessRoute(role: OrganizationRole, path: string): boolea
   }
   if (path.startsWith('/app/conversations')) {
     return ROUTE_PERMISSIONS['/app/conversations'].includes(role);
+  }
+  if (path.startsWith('/app/fleet')) {
+    return ROUTE_PERMISSIONS['/app/fleet'].includes(role);
+  }
+  if (path.startsWith('/app/drivers')) {
+    return ROUTE_PERMISSIONS['/app/drivers'].includes(role);
+  }
+  if (path.startsWith('/app/shipments')) {
+    return ROUTE_PERMISSIONS['/app/shipments'].includes(role);
+  }
+  if (path.startsWith('/app/trips')) {
+    return ROUTE_PERMISSIONS['/app/trips'].includes(role);
+  }
+  if (path.startsWith('/app/customers')) {
+    return ROUTE_PERMISSIONS['/app/customers'].includes(role);
+  }
+  if (path.startsWith('/app/warehouses')) {
+    return ROUTE_PERMISSIONS['/app/warehouses'].includes(role);
+  }
+  if (path.startsWith('/app/tracking')) {
+    return ROUTE_PERMISSIONS['/app/tracking'].includes(role);
   }
   const allowed = ROUTE_PERMISSIONS[path];
   if (!allowed) return true;

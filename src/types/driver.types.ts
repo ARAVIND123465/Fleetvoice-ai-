@@ -7,20 +7,12 @@ import type {
 } from './fleet.types';
 
 export type DriverAvailability =
-  | 'Available'
-  | 'Assigned'
-  | 'On duty'
-  | 'Off duty'
-  | 'On leave'
-  | 'Unavailable'
-  | 'Inactive';
+  'Available' | 'Assigned' | 'On duty' | 'Off duty' | 'On leave' | 'Unavailable' | 'Inactive';
 
 export type DriverEmploymentType = 'Full-time' | 'Contract' | 'Third-party';
 
 export type DriverDocumentCategory =
-  | 'Driving license'
-  | 'Training certificate'
-  | 'Employment verification placeholder';
+  'Driving license' | 'Training certificate' | 'Employment verification placeholder';
 
 export interface DriverDocument {
   id: string;

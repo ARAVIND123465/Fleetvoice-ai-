@@ -43,10 +43,53 @@ const AppCallCampaignsPage = lazy(() => import('@/pages/app/conversations/CallCa
 const AppConversationDetailPage = lazy(
   () => import('@/pages/app/conversations/ConversationDetailPage'),
 );
-const AppFleetPage = lazy(() => import('@/pages/app/FleetPage'));
-const AppDriversPage = lazy(() => import('@/pages/app/DriversPage'));
-const AppShipmentsPage = lazy(() => import('@/pages/app/ShipmentsPage'));
-const AppTrackingPage = lazy(() => import('@/pages/app/TrackingPage'));
+const AppFleetPage = lazy(() => import('@/pages/app/fleet/FleetPage'));
+const AppCreateVehiclePage = lazy(() => import('@/pages/app/fleet/CreateVehiclePage'));
+const AppVehicleDetailPage = lazy(() => import('@/pages/app/fleet/VehicleDetailPage'));
+const AppEditVehiclePage = lazy(() => import('@/pages/app/fleet/EditVehiclePage'));
+const AppFleetMaintenancePage = lazy(() => import('@/pages/app/fleet/MaintenancePage'));
+const AppFleetAssignmentsPage = lazy(() => import('@/pages/app/fleet/AssignmentsPage'));
+const AppFleetDocumentsPage = lazy(() => import('@/pages/app/fleet/FleetDocumentsPage'));
+const AppFleetAnalyticsPage = lazy(() => import('@/pages/app/fleet/FleetAnalyticsPage'));
+const AppDriversPage = lazy(() => import('@/pages/app/drivers/DriversPage'));
+const AppCreateDriverPage = lazy(() => import('@/pages/app/drivers/CreateDriverPage'));
+const AppDriverDetailPage = lazy(() => import('@/pages/app/drivers/DriverDetailPage'));
+const AppEditDriverPage = lazy(() => import('@/pages/app/drivers/EditDriverPage'));
+const AppDriverAvailabilityPage = lazy(() => import('@/pages/app/drivers/DriverAvailabilityPage'));
+const AppDriverCheckInsPage = lazy(() => import('@/pages/app/drivers/DriverCheckInsPage'));
+const AppDriverDocumentsPage = lazy(() => import('@/pages/app/drivers/DriverDocumentsPage'));
+const AppShipmentsPage = lazy(() => import('@/pages/app/shipments/ShipmentsPage'));
+const AppCreateShipmentPage = lazy(() => import('@/pages/app/shipments/CreateShipmentPage'));
+const AppShipmentImportPage = lazy(() => import('@/pages/app/shipments/ShipmentImportPage'));
+const AppShipmentAnalyticsPage = lazy(() => import('@/pages/app/shipments/ShipmentAnalyticsPage'));
+const AppEditShipmentPage = lazy(() => import('@/pages/app/shipments/EditShipmentPage'));
+const AppDeliveryConfirmationPage = lazy(
+  () => import('@/pages/app/shipments/DeliveryConfirmationPage'),
+);
+const AppShipmentDetailPage = lazy(() => import('@/pages/app/shipments/ShipmentDetailPage'));
+const AppTripsPage = lazy(() => import('@/pages/app/trips/TripsPage'));
+const AppCreateTripPage = lazy(() => import('@/pages/app/trips/CreateTripPage'));
+const AppEditTripPage = lazy(() => import('@/pages/app/trips/EditTripPage'));
+const AppTripDetailPage = lazy(() => import('@/pages/app/trips/TripDetailPage'));
+const AppCustomersPage = lazy(() => import('@/pages/app/customers/CustomersPage'));
+const AppCustomerDetailPage = lazy(() => import('@/pages/app/customers/CustomerDetailPage'));
+const AppWarehousesPage = lazy(() => import('@/pages/app/warehouses/WarehousesPage'));
+const AppWarehouseDetailPage = lazy(() => import('@/pages/app/warehouses/WarehouseDetailPage'));
+const AppTrackingPage = lazy(() => import('@/pages/app/tracking/LiveTrackingPage'));
+const AppVehicleTrackingPage = lazy(() => import('@/pages/app/tracking/VehicleTrackingPage'));
+const AppTrackingRoutesPage = lazy(() => import('@/pages/app/tracking/RoutesPage'));
+const AppGeofencesPage = lazy(() => import('@/pages/app/tracking/GeofencesPage'));
+const AppCreateGeofencePage = lazy(() => import('@/pages/app/tracking/CreateGeofencePage'));
+const AppGeofenceDetailPage = lazy(() => import('@/pages/app/tracking/GeofenceDetailPage'));
+const AppLocationHistoryPage = lazy(() => import('@/pages/app/tracking/LocationHistoryPage'));
+const AppTripPlaybackPage = lazy(() => import('@/pages/app/tracking/TripPlaybackPage'));
+const AppLocationAlertsPage = lazy(() => import('@/pages/app/tracking/LocationAlertsPage'));
+const AppWarehouseTrackingPage = lazy(
+  () => import('@/pages/app/tracking/WarehouseTrackingPage'),
+);
+const AppTrackingAnalyticsPage = lazy(
+  () => import('@/pages/app/tracking/TrackingAnalyticsPage'),
+);
 const AppIncidentsPage = lazy(() => import('@/pages/app/IncidentsPage'));
 const AppWorkflowsPage = lazy(() => import('@/pages/app/WorkflowsPage'));
 const AppKnowledgeBasePage = lazy(() => import('@/pages/app/KnowledgeBasePage'));
@@ -119,9 +162,50 @@ export default function App(): JSX.Element {
             <Route path="conversations/campaigns" element={<AppCallCampaignsPage />} />
             <Route path="conversations/:conversationId" element={<AppConversationDetailPage />} />
             <Route path="fleet" element={<AppFleetPage />} />
+            <Route path="fleet/create" element={<AppCreateVehiclePage />} />
+            <Route path="fleet/maintenance" element={<AppFleetMaintenancePage />} />
+            <Route path="fleet/assignments" element={<AppFleetAssignmentsPage />} />
+            <Route path="fleet/documents" element={<AppFleetDocumentsPage />} />
+            <Route path="fleet/analytics" element={<AppFleetAnalyticsPage />} />
+            <Route path="fleet/:vehicleId" element={<AppVehicleDetailPage />} />
+            <Route path="fleet/:vehicleId/edit" element={<AppEditVehiclePage />} />
             <Route path="drivers" element={<AppDriversPage />} />
+            <Route path="drivers/create" element={<AppCreateDriverPage />} />
+            <Route path="drivers/availability" element={<AppDriverAvailabilityPage />} />
+            <Route path="drivers/check-ins" element={<AppDriverCheckInsPage />} />
+            <Route path="drivers/documents" element={<AppDriverDocumentsPage />} />
+            <Route path="drivers/:driverId" element={<AppDriverDetailPage />} />
+            <Route path="drivers/:driverId/edit" element={<AppEditDriverPage />} />
             <Route path="shipments" element={<AppShipmentsPage />} />
+            <Route path="shipments/create" element={<AppCreateShipmentPage />} />
+            <Route path="shipments/import" element={<AppShipmentImportPage />} />
+            <Route path="shipments/analytics" element={<AppShipmentAnalyticsPage />} />
+            <Route path="shipments/:shipmentId" element={<AppShipmentDetailPage />} />
+            <Route path="shipments/:shipmentId/edit" element={<AppEditShipmentPage />} />
+            <Route path="shipments/:shipmentId/timeline" element={<AppShipmentDetailPage />} />
+            <Route
+              path="shipments/:shipmentId/delivery"
+              element={<AppDeliveryConfirmationPage />}
+            />
+            <Route path="trips" element={<AppTripsPage />} />
+            <Route path="trips/create" element={<AppCreateTripPage />} />
+            <Route path="trips/:tripId" element={<AppTripDetailPage />} />
+            <Route path="trips/:tripId/edit" element={<AppEditTripPage />} />
+            <Route path="customers" element={<AppCustomersPage />} />
+            <Route path="customers/:customerId" element={<AppCustomerDetailPage />} />
+            <Route path="warehouses" element={<AppWarehousesPage />} />
+            <Route path="warehouses/:warehouseId" element={<AppWarehouseDetailPage />} />
             <Route path="tracking" element={<AppTrackingPage />} />
+            <Route path="tracking/vehicles/:vehicleId" element={<AppVehicleTrackingPage />} />
+            <Route path="tracking/routes" element={<AppTrackingRoutesPage />} />
+            <Route path="tracking/geofences" element={<AppGeofencesPage />} />
+            <Route path="tracking/geofences/create" element={<AppCreateGeofencePage />} />
+            <Route path="tracking/geofences/:geofenceId" element={<AppGeofenceDetailPage />} />
+            <Route path="tracking/history" element={<AppLocationHistoryPage />} />
+            <Route path="tracking/playback/:tripId" element={<AppTripPlaybackPage />} />
+            <Route path="tracking/alerts" element={<AppLocationAlertsPage />} />
+            <Route path="tracking/warehouses" element={<AppWarehouseTrackingPage />} />
+            <Route path="tracking/analytics" element={<AppTrackingAnalyticsPage />} />
             <Route path="incidents" element={<AppIncidentsPage />} />
             <Route path="workflows" element={<AppWorkflowsPage />} />
             <Route path="knowledge-base" element={<AppKnowledgeBasePage />} />
