@@ -1,1 +1,0 @@
-import{j as a}from"./motion-vendor-C0Tuw2oL.js";import{aO as e,H as n}from"./index-D_QnXZI-.js";const i={Valid:"success","Expiring soon":"coral",Expired:"coral",Missing:"coral","Pending review":"powder"};function p({expiryDate:t,explicitStatus:o,className:r}){const s=o??e(t??"");return a.jsx(n,{tone:i[s],className:r,children:s})}export{p as D};

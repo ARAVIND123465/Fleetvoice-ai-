@@ -1,1 +1,0 @@
-import{r as o}from"./motion-vendor-C0Tuw2oL.js";import{U as a,bj as c}from"./index-D_QnXZI-.js";function p(r){const s=a(e=>e.getActiveWorkspace()),t=c(e=>e.geofenceEvents);return o.useMemo(()=>t.filter(e=>e.workspaceId===s.id&&(!r||e.geofenceId===r)),[t,s.id,r])}export{p as u};

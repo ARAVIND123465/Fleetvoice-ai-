@@ -226,7 +226,16 @@ const AppBillingTransactionsPage = lazy(() => import('@/pages/app/billing/Transa
 const AppBillingEstimatorPage = lazy(() => import('@/pages/app/billing/CostEstimatorPage'));
 const AppBillingAlertsPage = lazy(() => import('@/pages/app/billing/BillingAlertsPage'));
 const AppBillingSettingsPage = lazy(() => import('@/pages/app/billing/BillingSettingsPage'));
-const AppAuditLogsPage = lazy(() => import('@/pages/app/AuditLogsPage'));
+const AppAuditLogsPage = lazy(() => import('@/pages/app/audit/AuditLogsPage'));
+const AppAuditSecurityPage = lazy(() => import('@/pages/app/audit/SecurityEventsPage'));
+const AppAuditVoiceAgentsPage = lazy(() => import('@/pages/app/audit/VoiceAgentAuditPage'));
+const AppAuditWorkflowsPage = lazy(() => import('@/pages/app/audit/WorkflowAuditPage'));
+const AppAuditIntegrationsPage = lazy(() => import('@/pages/app/audit/IntegrationAuditPage'));
+const AppAuditApprovalsPage = lazy(() => import('@/pages/app/audit/ApprovalAuditPage'));
+const AppAuditDataAccessPage = lazy(() => import('@/pages/app/audit/DataAccessAuditPage'));
+const AppAuditGovernancePage = lazy(() => import('@/pages/app/audit/GovernancePage'));
+const AppAuditExportsPage = lazy(() => import('@/pages/app/audit/AuditExportsPage'));
+const AppAuditEventDetailPage = lazy(() => import('@/pages/app/audit/AuditEventDetailPage'));
 const AppSettingsPage = lazy(() => import('@/pages/app/settings/SettingsPage'));
 const AppOrganizationSettingsPage = lazy(
   () => import('@/pages/app/settings/OrganizationSettingsPage'),
@@ -481,6 +490,15 @@ export default function App(): JSX.Element {
             <Route path="billing/alerts" element={<AppBillingAlertsPage />} />
             <Route path="billing/settings" element={<AppBillingSettingsPage />} />
             <Route path="audit-logs" element={<AppAuditLogsPage />} />
+            <Route path="audit-logs/security" element={<AppAuditSecurityPage />} />
+            <Route path="audit-logs/voice-agents" element={<AppAuditVoiceAgentsPage />} />
+            <Route path="audit-logs/workflows" element={<AppAuditWorkflowsPage />} />
+            <Route path="audit-logs/integrations" element={<AppAuditIntegrationsPage />} />
+            <Route path="audit-logs/approvals" element={<AppAuditApprovalsPage />} />
+            <Route path="audit-logs/data-access" element={<AppAuditDataAccessPage />} />
+            <Route path="audit-logs/governance" element={<AppAuditGovernancePage />} />
+            <Route path="audit-logs/exports" element={<AppAuditExportsPage />} />
+            <Route path="audit-logs/:eventId" element={<AppAuditEventDetailPage />} />
             <Route path="settings" element={<AppSettingsPage />} />
             <Route path="settings/organization" element={<AppOrganizationSettingsPage />} />
             <Route path="settings/workspace" element={<AppWorkspaceSettingsPage />} />

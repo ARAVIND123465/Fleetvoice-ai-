@@ -537,6 +537,31 @@ export const PERMISSION_REGISTRY: ReadonlyArray<PermissionDefinition> = [
     isSensitive: true,
     dependencies: ['audit.view'],
   },
+  {
+    id: 'audit.security.view',
+    category: 'Audit',
+    label: 'View Security Activity Events',
+    description: 'Inspect failed logins, permission denials, and unauthorized route attempts.',
+    isSensitive: true,
+    dependencies: ['audit.view'],
+  },
+  {
+    id: 'audit.review',
+    category: 'Audit',
+    label: 'Append Audit Review Notes',
+    description: 'Attach separate review notes without altering historical event payloads.',
+    isSensitive: false,
+    dependencies: ['audit.view'],
+  },
+  {
+    id: 'audit.governance.manage',
+    category: 'Audit',
+    label: 'Manage Audit Governance Previews',
+    description: 'Configure retention, redaction, and export restriction preferences.',
+    isSensitive: true,
+    requiresApprovalNote: true,
+    dependencies: ['audit.view', 'security.view'],
+  },
   // Security
   {
     id: 'security.view',
@@ -704,6 +729,9 @@ export function canRoleAccessRoute(role: OrganizationRole, path: string): boolea
   }
   if (path.startsWith('/app/profile')) {
     return ROUTE_PERMISSIONS['/app/profile'].includes(role);
+  }
+  if (path.startsWith('/app/audit-logs')) {
+    return ROUTE_PERMISSIONS['/app/audit-logs'].includes(role);
   }
   const allowed = ROUTE_PERMISSIONS[path];
   if (!allowed) return true;

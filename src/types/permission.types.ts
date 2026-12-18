@@ -101,6 +101,9 @@ export type PermissionId =
   // Audit
   | 'audit.view'
   | 'audit.export'
+  | 'audit.security.view'
+  | 'audit.review'
+  | 'audit.governance.manage'
   // Security
   | 'security.view'
   | 'security.manage';

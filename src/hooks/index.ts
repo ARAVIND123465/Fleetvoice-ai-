@@ -3,6 +3,7 @@ export { useAgentSimulation } from './useAgentSimulation';
 export { useAnalyticsFilters } from './useAnalyticsFilters';
 export { useAnalyticsMetrics } from './useAnalyticsMetrics';
 export { useAPISimulation } from './useAPISimulation';
+export { useAuditLogs } from './useAuditLogs';
 export { useBillingEstimate } from './useBillingEstimate';
 export { useCallSimulation } from './useCallSimulation';
 export { useConversationAnalytics } from './useConversationAnalytics';

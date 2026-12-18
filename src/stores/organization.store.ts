@@ -23,6 +23,7 @@ import type {
   WorkspaceSettings,
 } from '@/types/organization.types';
 import type { ApprovalPolicy, ApprovalStage } from '@/types/settings.types';
+import { useAuditStore } from './audit.store';
 import { useOnboardingStore } from './onboarding.store';
 import { useWorkspaceStore } from './workspace.store';
 
@@ -114,6 +115,27 @@ export const useOrganizationStore = create<OrganizationStoreState>((set, get) =>
     set((state) => ({
       activityEvents: [evt, ...state.activityEvents].slice(0, 80),
     }));
+
+    useAuditStore.getState().recordAuditEvent({
+      workspaceId: params.workspaceId,
+      organizationId: `ORG-${params.workspaceId.toUpperCase()}`,
+      actorId: params.actorId,
+      actorType: 'Human user',
+      actorDisplayName: params.actorName,
+      actorRole: 'Organization Administrator',
+      eventCategory: 'Organization Administration',
+      actionType: params.actionType,
+      moduleLabel: 'Organization Administration',
+      targetEntityType: 'OrganizationEntity',
+      targetEntityId: params.targetEntity,
+      eventSource: 'Organization Settings & Team UI',
+      outcome: params.outcome === 'Blocked by Guardrail' ? 'Denied' : 'Succeeded',
+      severity: params.outcome === 'Blocked by Guardrail' ? 'High' : 'Info',
+      previousValueSummary: params.previousValueSummary,
+      updatedValueSummary: params.updatedValueSummary,
+      correlationId: `CORR-ADM-${evt.id}`,
+      idempotencyKey: `idem-${evt.id}`,
+    });
   },
 
   syncFromOnboardingOrg: () => {

@@ -392,6 +392,15 @@ export function resolveAppRouteTitle(pathname: string): string {
   if (pathname === '/app/settings/approval-policies') return 'Approval Policies';
   if (pathname === '/app/settings/data-governance') return 'Data Governance';
   if (pathname === '/app/settings/preferences') return 'Regional Scope Preferences';
+  if (pathname === '/app/audit-logs/security') return 'Security Event Monitoring';
+  if (pathname === '/app/audit-logs/voice-agents') return 'Voice Agent Tool Audit';
+  if (pathname === '/app/audit-logs/workflows') return 'Workflow Execution Audit';
+  if (pathname === '/app/audit-logs/integrations') return 'Integrations & MCP Audit';
+  if (pathname === '/app/audit-logs/approvals') return 'Approval Decision Audit';
+  if (pathname === '/app/audit-logs/data-access') return 'Sensitive Data Access Audit';
+  if (pathname === '/app/audit-logs/governance') return 'Audit Governance Policies';
+  if (pathname === '/app/audit-logs/exports') return 'Export Audit Records';
+  if (pathname.startsWith('/app/audit-logs/')) return 'Audit Event Detail';
   if (pathname === '/app/profile/security') return 'Account Security Preview';
   if (pathname === '/app/profile/sessions') return 'Simulated Sessions and Devices';
   return 'Workspace';

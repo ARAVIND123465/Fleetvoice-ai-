@@ -1,1 +1,0 @@
-import{j as t}from"./motion-vendor-C0Tuw2oL.js";import{H as s}from"./index-D_QnXZI-.js";const e={"On track":"success","At risk":"coral",Delayed:"coral",Unknown:"powder"};function c({risk:o,className:r}){return t.jsx(s,{tone:e[o],className:r,children:o})}export{c as E};

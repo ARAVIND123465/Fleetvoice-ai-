@@ -6,6 +6,7 @@ import {
 } from '@/services/mockApproval.service';
 import type { ApprovalDecision, ApprovalRequest } from '@/types/approval.types';
 import type { OrganizationRole } from '@/types/workspace.types';
+import { useAuditStore } from './audit.store';
 import { useDashboardStore } from './dashboard.store';
 import { useIncidentsStore } from './incidents.store';
 import { useOrganizationStore } from './organization.store';
@@ -161,6 +162,32 @@ export const useApprovalsStore = create<ApprovalsStoreState>((set, get) => ({
         useDashboardStore.getState().decideApproval(approvalId, action, decidedBy);
       }
     }
+
+    useAuditStore.getState().recordAuditEvent({
+      workspaceId: target.workspaceId,
+      organizationId: `ORG-${target.workspaceId.toUpperCase()}`,
+      actorId: decidedBy,
+      actorType: 'Human user',
+      actorDisplayName: decidedBy,
+      actorRole: role,
+      eventCategory: 'Approvals',
+      actionType: `approval.${action.toLowerCase().replace(/\s+/g, '_')}`,
+      moduleLabel: 'Approval Center',
+      targetEntityType: 'Approval',
+      targetEntityId: approvalId,
+      targetRoute: `/app/approvals/${approvalId}`,
+      region: target.region,
+      eventSource: 'Approval Center UI',
+      outcome: 'Succeeded',
+      severity: action === 'Rejected' ? 'High' : 'Medium',
+      previousValueSummary: `Status: ${target.status}`,
+      updatedValueSummary: `Approval ${action} (execution requires confirmed step)`,
+      correlationId: `CORR-${target.relatedIncidentId}`,
+      correlatedStage: action === 'Approved' ? 'Approved' : 'Recorded',
+      relatedApprovalId: approvalId,
+      rawMetadata: { reasonOrNote },
+      idempotencyKey: `idem-apr-${decisionRecord.id}`,
+    });
 
     return { ok: true };
   },
