@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /product
+Allow: /solutions
+Allow: /integrations
+Allow: /pricing
+Allow: /demo
+
+Disallow: /app
+Disallow: /onboarding
+Disallow: /login
+Disallow: /superadmin
+Disallow: /workspace-preview
+
+Sitemap: https://fleetvoice.example.com/sitemap.xml

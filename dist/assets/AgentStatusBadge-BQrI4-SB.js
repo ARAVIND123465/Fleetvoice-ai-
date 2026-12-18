@@ -1,1 +1,0 @@
-import{j as r}from"./motion-vendor-C0Tuw2oL.js";import{J as t}from"./index-bsPXx9on.js";const s={Draft:"powder",Published:"success",Paused:"coral",Archived:"navy"};function n({status:e}){return r.jsx(t,{tone:s[e],children:e})}export{n as A};

@@ -2,10 +2,14 @@ import { Suspense, lazy } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageLoader } from '@/components/common/PageLoader';
-import { AppLayout } from '@/layouts/AppLayout';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { useAuthStore } from '@/stores/auth.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
+
+const AppLayout = lazy(() => import('@/layouts/AppLayout').then((m) => ({ default: m.AppLayout })));
+const SuperAdminLayout = lazy(() =>
+  import('@/layouts/SuperAdminLayout').then((m) => ({ default: m.SuperAdminLayout })),
+);
 
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const ProductOverviewPage = lazy(() => import('@/pages/ProductOverviewPage'));
@@ -261,6 +265,40 @@ const TeamSetupPage = lazy(() => import('@/pages/onboarding/TeamSetupPage'));
 const IntegrationSetupPage = lazy(() => import('@/pages/onboarding/IntegrationSetupPage'));
 const ReviewPage = lazy(() => import('@/pages/onboarding/ReviewPage'));
 const OnboardingSuccessPage = lazy(() => import('@/pages/onboarding/OnboardingSuccessPage'));
+
+const SuperAdminLoginPage = lazy(() => import('@/pages/superadmin/SuperAdminLoginPage'));
+const SuperAdminDashboardPage = lazy(() => import('@/pages/superadmin/SuperAdminDashboardPage'));
+const SuperAdminOrganizationsPage = lazy(() => import('@/pages/superadmin/OrganizationsPage'));
+const SuperAdminOrgDetailPage = lazy(() => import('@/pages/superadmin/OrganizationDetailPage'));
+const SuperAdminUsersPage = lazy(() => import('@/pages/superadmin/PlatformUsersPage'));
+const SuperAdminUserDetailPage = lazy(() => import('@/pages/superadmin/PlatformUserDetailPage'));
+const SuperAdminSubscriptionsPage = lazy(
+  () => import('@/pages/superadmin/PlatformSubscriptionsPage'),
+);
+const SuperAdminPlansPage = lazy(() => import('@/pages/superadmin/PlatformPlansPage'));
+const SuperAdminBillingPage = lazy(() => import('@/pages/superadmin/PlatformBillingPage'));
+const SuperAdminUsagePage = lazy(() => import('@/pages/superadmin/PlatformUsagePage'));
+const SuperAdminVoiceAIPage = lazy(() => import('@/pages/superadmin/PlatformVoiceAIPage'));
+const SuperAdminWorkflowsPage = lazy(() => import('@/pages/superadmin/PlatformWorkflowsPage'));
+const SuperAdminIntegrationsPage = lazy(
+  () => import('@/pages/superadmin/PlatformIntegrationsPage'),
+);
+const SuperAdminModelsPage = lazy(() => import('@/pages/superadmin/PlatformModelsPage'));
+const SuperAdminSupportPage = lazy(() => import('@/pages/superadmin/PlatformSupportPage'));
+const SuperAdminSupportDetailPage = lazy(
+  () => import('@/pages/superadmin/PlatformSupportDetailPage'),
+);
+const SuperAdminHealthPage = lazy(() => import('@/pages/superadmin/PlatformHealthPage'));
+const SuperAdminIncidentsPage = lazy(() => import('@/pages/superadmin/PlatformIncidentsPage'));
+const SuperAdminFeatureFlagsPage = lazy(
+  () => import('@/pages/superadmin/PlatformFeatureFlagsPage'),
+);
+const SuperAdminAnnouncementsPage = lazy(
+  () => import('@/pages/superadmin/PlatformAnnouncementsPage'),
+);
+const SuperAdminAuditLogsPage = lazy(() => import('@/pages/superadmin/PlatformAuditLogsPage'));
+const SuperAdminSecurityPage = lazy(() => import('@/pages/superadmin/PlatformSecurityPage'));
+const SuperAdminSettingsPage = lazy(() => import('@/pages/superadmin/PlatformSettingsPage'));
 
 function OnboardingEntryRedirect(): JSX.Element {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -523,6 +561,34 @@ export default function App(): JSX.Element {
           <Route path="/onboarding/integrations" element={<IntegrationSetupPage />} />
           <Route path="/onboarding/review" element={<ReviewPage />} />
           <Route path="/onboarding/success" element={<OnboardingSuccessPage />} />
+
+          <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
+          <Route path="/superadmin" element={<SuperAdminLayout />}>
+            <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
+            <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+            <Route path="organizations" element={<SuperAdminOrganizationsPage />} />
+            <Route path="organizations/:organizationId" element={<SuperAdminOrgDetailPage />} />
+            <Route path="users" element={<SuperAdminUsersPage />} />
+            <Route path="users/:userId" element={<SuperAdminUserDetailPage />} />
+            <Route path="subscriptions" element={<SuperAdminSubscriptionsPage />} />
+            <Route path="plans" element={<SuperAdminPlansPage />} />
+            <Route path="billing" element={<SuperAdminBillingPage />} />
+            <Route path="usage" element={<SuperAdminUsagePage />} />
+            <Route path="voice-ai" element={<SuperAdminVoiceAIPage />} />
+            <Route path="workflows" element={<SuperAdminWorkflowsPage />} />
+            <Route path="integrations" element={<SuperAdminIntegrationsPage />} />
+            <Route path="models" element={<SuperAdminModelsPage />} />
+            <Route path="support" element={<SuperAdminSupportPage />} />
+            <Route path="support/:ticketId" element={<SuperAdminSupportDetailPage />} />
+            <Route path="system-health" element={<SuperAdminHealthPage />} />
+            <Route path="incidents" element={<SuperAdminIncidentsPage />} />
+            <Route path="feature-flags" element={<SuperAdminFeatureFlagsPage />} />
+            <Route path="announcements" element={<SuperAdminAnnouncementsPage />} />
+            <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
+            <Route path="security" element={<SuperAdminSecurityPage />} />
+            <Route path="settings" element={<SuperAdminSettingsPage />} />
+            <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
+          </Route>
         </Routes>
       </Suspense>
     </MotionConfig>

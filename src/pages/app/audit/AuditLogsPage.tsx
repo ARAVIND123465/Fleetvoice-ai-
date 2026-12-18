@@ -4,7 +4,6 @@ import { AuditCorrelationViewer } from '@/components/audit/AuditCorrelationViewe
 import { AuditDashboard } from '@/components/audit/AuditDashboard';
 import { AuditEventTable } from '@/components/audit/AuditEventTable';
 import { AuditFilterBar } from '@/components/audit/AuditFilterBar';
-import { AuditSubNav } from '@/components/audit/AuditSubNav';
 import { PermissionDenied } from '@/components/shared/PermissionDenied';
 import { useAuditLogs } from '@/hooks/useAuditLogs';
 import { useAuditStore } from '@/stores/audit.store';
@@ -79,7 +78,6 @@ export default function AuditLogsPage(): JSX.Element {
       fallback={<PermissionDenied moduleName="Audit Logs and Governance" />}
     >
       <div className="space-y-6">
-        <AuditSubNav />
         <AuditDashboard />
 
         <section className="space-y-4">

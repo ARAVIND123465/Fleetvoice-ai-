@@ -13,6 +13,19 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'ui-vendor': [
+            'lucide-react',
+            '@radix-ui/react-accordion',
+            '@radix-ui/react-dialog',
+            '@radix-ui/react-slider',
+            '@radix-ui/react-tabs',
+            'class-variance-authority',
+            'clsx',
+            'tailwind-merge',
+          ],
+          'i18n-vendor': ['i18next', 'react-i18next'],
+          'state-vendor': ['zustand', 'react-hook-form', '@hookform/resolvers', 'zod'],
           'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
           'charts-vendor': ['recharts'],
           'motion-vendor': ['framer-motion'],

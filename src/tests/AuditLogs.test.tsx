@@ -73,6 +73,7 @@ describe('Task 21 — Append-Only Audit Logs, Correlation Chain, Redaction & Fie
       rawMetadata: {
         apiKey: 'secret-value-999',
         cardPan: '4111 2222 3333 4444',
+        cardNumber: '4111 2222 3333 4444',
         note: '=CMD|calc',
       },
     });
@@ -83,7 +84,8 @@ describe('Task 21 — Append-Only Audit Logs, Correlation Chain, Redaction & Fie
     expect(first.event?.previousValueSummary).toContain('[REDACTED_TOKEN]');
     expect(first.event?.updatedValueSummary).toContain('ad****@southfreight.example');
     expect(first.event?.sanitizedMetadata.apiKey).toBe('[REDACTED]');
-    expect(first.event?.sanitizedMetadata.cardPan).toBe('[REDACTED_NUMBER]');
+    expect(first.event?.sanitizedMetadata.cardPan).toBe('[REDACTED]');
+    expect(first.event?.sanitizedMetadata.cardNumber).toBe('[REDACTED_NUMBER]');
     expect(redactAuditText('Bearer mysecret123')).toBe('[REDACTED_TOKEN]');
 
     const dup = createAppendOnlyAuditEvent([first.event!], {
@@ -136,9 +138,9 @@ describe('Task 21 — Append-Only Audit Logs, Correlation Chain, Redaction & Fie
     );
 
     expect(
-      await screen.findByRole('heading', { name: /Enterprise Audit Logs/i }),
+      await screen.findByRole('heading', { name: /Audit Logs & Operational Governance/i }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/CORR-KA01-904/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/CORR-KA01-904/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/10 linked step\(s\)/i)).toBeInTheDocument();
 
     const chain = groupCorrelatedEvents(
@@ -164,9 +166,11 @@ describe('Task 21 — Append-Only Audit Logs, Correlation Chain, Redaction & Fie
     );
 
     expect(await screen.findByRole('heading', { name: /Event AUD-1006/i })).toBeInTheDocument();
-    expect(screen.getByText(/Before \/ After Field Comparison/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Before vs\. After State Comparison \(Redacted\)/i),
+    ).toBeInTheDocument();
 
-    const noteInput = screen.getByLabelText(/Append-Only Review Note/i);
+    const noteInput = screen.getByLabelText(/Append separate audit review note/i);
     await user.type(noteInput, 'Confirmed supervisor approval preceded recovery execution.');
     await user.click(screen.getByRole('button', { name: /Append Review Note/i }));
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://fleetvoice.example.com/</loc></url>
+  <url><loc>https://fleetvoice.example.com/product</loc></url>
+  <url><loc>https://fleetvoice.example.com/product/voice-agents</loc></url>
+  <url><loc>https://fleetvoice.example.com/product/fleet-intelligence</loc></url>
+  <url><loc>https://fleetvoice.example.com/product/exception-management</loc></url>
+  <url><loc>https://fleetvoice.example.com/product/automation</loc></url>
+  <url><loc>https://fleetvoice.example.com/product/conversations</loc></url>
+  <url><loc>https://fleetvoice.example.com/solutions</loc></url>
+  <url><loc>https://fleetvoice.example.com/integrations</loc></url>
+  <url><loc>https://fleetvoice.example.com/pricing</loc></url>
+  <url><loc>https://fleetvoice.example.com/demo</loc></url>
+</urlset>

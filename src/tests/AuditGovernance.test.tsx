@@ -53,9 +53,7 @@ describe('Task 21 — Audit RBAC Enforcement, Security Monitoring, Governance Pr
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText(/Your active role does not have permission/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Access restricted for Audit Logs/i)).toBeInTheDocument();
 
     unmount();
     seedAuth('Dispatcher');
@@ -67,7 +65,7 @@ describe('Task 21 — Audit RBAC Enforcement, Security Monitoring, Governance Pr
     );
 
     expect(
-      await screen.findByText(/Your active role does not have permission/i),
+      await screen.findByText(/Access restricted for Security Event Monitoring/i),
     ).toBeInTheDocument();
   });
 
