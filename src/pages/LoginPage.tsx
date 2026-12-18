@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, LockKeyhole, ShieldCheck } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ORG_ROLES } from '@/config/permissions';
 import { useDocumentTitle } from '@/hooks';
 import { useAuthStore } from '@/stores/auth.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
+import { useTeamStore } from '@/stores/team.store';
 import type { OrganizationRole } from '@/types/workspace.types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { buttonVariants } from '@/components/ui/buttonVariants';
@@ -18,7 +19,13 @@ export default function LoginPage(): JSX.Element {
   useDocumentTitle('Sign In (Simulated)');
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const inviteId = searchParams.get('invite');
   const state = (location.state as LoginLocationState | null) ?? null;
+
+  const invitations = useTeamStore((s) => s.invitations);
+  const acceptSimulatedInvitation = useTeamStore((s) => s.acceptSimulatedInvitation);
+  const invitedRecord = inviteId ? invitations.find((i) => i.id === inviteId) : undefined;
 
   const signInSimulated = useAuthStore((s) => s.signInSimulated);
   const currentUser = useAuthStore((s) => s.user);
@@ -122,6 +129,40 @@ export default function LoginPage(): JSX.Element {
           </div>
 
           <div className="fv-card p-6 sm:p-7">
+            {invitedRecord ? (
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-powder-deep/45 bg-powder-soft/35 p-3 text-xs text-navy"
+              >
+                <strong className="block">
+                  Simulated Invitation Preview · {invitedRecord.inviteeName}
+                </strong>
+                <span className="text-navy-muted">
+                  Role: {invitedRecord.roleName} · Email: {invitedRecord.demoWorkEmail} · Status:{' '}
+                  {invitedRecord.status}
+                </span>
+                {invitedRecord.status === 'Pending' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = acceptSimulatedInvitation(invitedRecord.id);
+                      if (res.ok && res.member) {
+                        signInSimulated({
+                          fullName: res.member.fullName,
+                          workEmail: res.member.demoEmail,
+                          role: res.member.mappedSessionRole,
+                        });
+                        if (!isCompleted) completeOnboarding();
+                        navigate('/app/dashboard', { replace: true });
+                      }
+                    }}
+                    className="btn-primary mt-2 text-xs"
+                  >
+                    Accept Simulated Invite &amp; Enter Workspace
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex items-center gap-2 border-b border-navy/10 pb-4">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-navy text-frost">
                 <LockKeyhole className="h-4 w-4" aria-hidden="true" />

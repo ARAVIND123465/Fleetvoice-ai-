@@ -63,8 +63,8 @@ export default function LocationAlertsPage(): JSX.Element {
   const [severityFilter, setSeverityFilter] = useState<'All' | LocationAlertSeverity>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | LocationAlertStatus>('All');
   const [categoryFilter, setCategoryFilter] = useState<'All' | LocationAlertCategory>('All');
-  const [draftDelayedMin, setDraftDelayedMin] = useState(delayedMin);
-  const [draftStaleMin, setDraftStaleMin] = useState(staleMin);
+  const [draftDelayedInput, setDraftDelayedInput] = useState(String(delayedMin));
+  const [draftStaleInput, setDraftStaleInput] = useState(String(staleMin));
   const [thresholdNotice, setThresholdNotice] = useState(false);
 
   const wsAlerts = useMemo(
@@ -129,8 +129,8 @@ export default function LocationAlertsPage(): JSX.Element {
               type="number"
               min={1}
               max={60}
-              value={draftDelayedMin}
-              onChange={(e) => setDraftDelayedMin(Number(e.target.value) || 1)}
+              value={draftDelayedInput}
+              onChange={(e) => setDraftDelayedInput(e.target.value)}
               className="block w-36 rounded-xl border border-navy/15 bg-frost/60 px-3 py-1.5 font-mono text-navy"
             />
           </label>
@@ -140,19 +140,24 @@ export default function LocationAlertsPage(): JSX.Element {
             </span>
             <input
               type="number"
-              min={draftDelayedMin + 1}
+              min={2}
               max={240}
-              value={draftStaleMin}
-              onChange={(e) => setDraftStaleMin(Number(e.target.value) || draftDelayedMin + 5)}
+              value={draftStaleInput}
+              onChange={(e) => setDraftStaleInput(e.target.value)}
               className="block w-36 rounded-xl border border-navy/15 bg-frost/60 px-3 py-1.5 font-mono text-navy"
             />
           </label>
           <button
             type="button"
             onClick={() => {
-              const safeDelayed = Math.max(1, draftDelayedMin);
-              const safeStale = Math.max(safeDelayed + 1, draftStaleMin);
-              setDraftStaleMin(safeStale);
+              const parsedDelayed = Number.parseInt(draftDelayedInput, 10);
+              const safeDelayed = Number.isFinite(parsedDelayed) ? Math.max(1, parsedDelayed) : 1;
+              const parsedStale = Number.parseInt(draftStaleInput, 10);
+              const safeStale = Number.isFinite(parsedStale)
+                ? Math.max(safeDelayed + 1, parsedStale)
+                : safeDelayed + 5;
+              setDraftDelayedInput(String(safeDelayed));
+              setDraftStaleInput(String(safeStale));
               setFreshnessThresholds(safeDelayed, safeStale);
               setThresholdNotice(true);
             }}

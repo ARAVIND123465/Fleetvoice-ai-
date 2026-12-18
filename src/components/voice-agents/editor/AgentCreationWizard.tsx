@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { VOICE_AGENT_TEMPLATES } from '@/data/agentTemplates.mock';
 import { agentIdentitySchema } from '@/schemas/voiceAgent.schema';
 import { cloneAgentConfig, mockVoiceAgentService } from '@/services/mockVoiceAgent.service';
+import { useOrganizationStore } from '@/stores/organization.store';
 import { useVoiceAgentsStore } from '@/stores/voiceAgents.store';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import type { AgentConfiguration, AgentTemplate } from '@/types/voiceAgent.types';
@@ -33,6 +34,9 @@ export function AgentCreationWizard({ initialTemplateId }: AgentCreationWizardPr
   const navigate = useNavigate();
   const activeWorkspace = useWorkspaceStore((s) => s.getActiveWorkspace());
   const createAgent = useVoiceAgentsStore((s) => s.createAgent);
+  const orgDefaults = useOrganizationStore(
+    (s) => s.orgSettings.find((o) => o.workspaceId === activeWorkspace.id)?.voiceAIDefaults,
+  );
 
   const defaultTemplate: AgentTemplate =
     VOICE_AGENT_TEMPLATES.find((t) => t.id === initialTemplateId) ??
@@ -47,9 +51,17 @@ export function AgentCreationWizard({ initialTemplateId }: AgentCreationWizardPr
   const [description, setDescription] = useState<string>(
     initialTemplateId ? defaultTemplate.description : '',
   );
-  const [config, setConfig] = useState<AgentConfiguration>(() =>
-    cloneAgentConfig(defaultTemplate.recommendedConfig),
-  );
+  const [config, setConfig] = useState<AgentConfiguration>(() => {
+    const base = cloneAgentConfig(defaultTemplate.recommendedConfig);
+    if (orgDefaults && (!initialTemplateId || initialTemplateId === 'tpl-custom')) {
+      base.voice = {
+        ...base.voice,
+        defaultLanguage: orgDefaults.defaultLanguage,
+        supportedLanguages: [...orgDefaults.enabledLanguages],
+      };
+    }
+    return base;
+  });
   const [stepError, setStepError] = useState<string | null>(null);
   const [hasUnsaved, setHasUnsaved] = useState<boolean>(false);
 
@@ -133,6 +145,11 @@ export function AgentCreationWizard({ initialTemplateId }: AgentCreationWizardPr
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-navy">
             Step {step + 1} of {WIZARD_STEPS.length}: {WIZARD_STEPS[step]}
+            {orgDefaults ? (
+              <span className="ml-2 font-normal text-navy-muted">
+                · Seeded from Org Defaults ({orgDefaults.defaultLanguage})
+              </span>
+            ) : null}
           </span>
           <div className="flex items-center gap-2">
             {hasUnsaved ? <StatusBadge tone="coral">Unsaved Wizard Draft</StatusBadge> : null}

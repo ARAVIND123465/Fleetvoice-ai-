@@ -31,7 +31,24 @@ export default function RoutesPage(): JSX.Element {
     [allRoutes, activeWorkspace.id],
   );
 
-  const summary = useMemo(() => calculateRouteProgressSummary(wsRoutes), [wsRoutes]);
+  const summary = useMemo(() => {
+    const totalRoutes = wsRoutes.length;
+    const inProgressCount = wsRoutes.filter((r) => r.status === 'In progress').length;
+    const deviatedOrInterruptedCount = wsRoutes.filter(
+      (r) => r.status === 'Deviated' || r.status === 'Interrupted' || r.status === 'Delayed',
+    ).length;
+    const progressValues = wsRoutes.map((r) => calculateRouteProgressSummary(r).progressPct);
+    const averageProgressPct =
+      progressValues.length > 0
+        ? Math.round(progressValues.reduce((sum, val) => sum + val, 0) / progressValues.length)
+        : 0;
+    return {
+      totalRoutes,
+      inProgressCount,
+      deviatedOrInterruptedCount,
+      averageProgressPct,
+    };
+  }, [wsRoutes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

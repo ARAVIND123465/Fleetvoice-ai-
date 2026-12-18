@@ -356,16 +356,27 @@ export default function ShipmentDetailPage(): JSX.Element {
           ) : (
             <div className="space-y-3">
               {relatedIncidents.map((inc) => (
-                <div key={inc.id} className="fv-card p-4 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <strong className="text-sm text-navy">
-                      {inc.id} · {inc.category}
-                    </strong>
-                    <StatusBadge tone={inc.severity === 'Critical' ? 'coral' : 'powder'}>
-                      {inc.severity} · {inc.status}
-                    </StatusBadge>
+                <div
+                  key={inc.id}
+                  className="fv-card flex flex-wrap items-center justify-between gap-2 p-4 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/app/incidents/${inc.id}`}
+                        className="text-sm font-bold text-navy hover:underline"
+                      >
+                        {inc.id} · {inc.category}
+                      </Link>
+                      <StatusBadge tone={inc.severity === 'Critical' ? 'coral' : 'powder'}>
+                        {inc.severity} · {inc.status}
+                      </StatusBadge>
+                    </div>
+                    <p className="mt-1 text-navy-muted">{inc.summary}</p>
                   </div>
-                  <p className="mt-1 text-navy-muted">{inc.summary}</p>
+                  <Link to={`/app/incidents/${inc.id}`} className="btn-primary text-xs">
+                    Open Incident
+                  </Link>
                 </div>
               ))}
             </div>

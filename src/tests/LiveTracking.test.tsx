@@ -59,7 +59,7 @@ describe('Task 13 — Live Fleet Tracking Dashboard & Vehicle Tracker', () => {
     expect(
       await screen.findByRole('heading', { name: /Live Fleet Tracking/i }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Simulation Mode/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Simulation Mode/i).length).toBeGreaterThan(0);
 
     // Interactive SVG map + vehicle marker selection syncs selectedVehicleId and popup
     const tn09Marker = await screen.findByRole(
@@ -117,7 +117,7 @@ describe('Task 13 — Live Fleet Tracking Dashboard & Vehicle Tracker', () => {
     expect(screen.getAllByText(/Shamshabad Workshop Bay 3/i).length).toBeGreaterThan(0);
 
     // Switch workspace to Cold-Chain -> KA-19 exists, AP-28 offline record is isolated away
-    useWorkspaceStore.getState().switchWorkspace('ws-coldchain');
+    useWorkspaceStore.getState().setActiveWorkspace('ws-coldchain');
     await waitFor(() => {
       expect(screen.getByText(/Tracked vehicle not found/i)).toBeInTheDocument();
     });

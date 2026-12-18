@@ -274,5 +274,125 @@ export function resolveAppRouteTitle(pathname: string): string {
   if (pathname === '/app/tracking/warehouses') return 'Warehouse Location Intelligence';
   if (pathname === '/app/tracking/analytics') return 'Tracking Analytics';
   if (pathname.startsWith('/app/tracking/vehicles/')) return 'Vehicle Live Tracker';
+  if (pathname === '/app/incidents/create') return 'Report Operational Incident';
+  if (pathname === '/app/incidents/escalations') return 'Escalations & SLA Targets';
+  if (pathname === '/app/incidents/playbooks') return 'Incident Playbooks';
+  if (pathname === '/app/incidents/analytics') return 'Incident Analytics';
+  if (pathname.startsWith('/app/incidents/') && pathname.endsWith('/edit')) return 'Edit Incident';
+  if (pathname.startsWith('/app/incidents/') && pathname.endsWith('/recovery')) {
+    return 'Recovery Plan Workspace';
+  }
+  if (pathname.startsWith('/app/incidents/') && pathname.endsWith('/timeline')) {
+    return 'Incident Timeline';
+  }
+  if (pathname.startsWith('/app/incidents/')) return 'Incident Detail';
+  if (pathname.startsWith('/app/approvals/')) return 'Approval Review';
+  if (pathname === '/app/workflows/create') return 'Create Workflow';
+  if (pathname === '/app/workflows/templates') return 'Workflow Template Library';
+  if (pathname === '/app/workflows/executions') return 'Workflow Execution History';
+  if (pathname.startsWith('/app/workflows/executions/')) return 'Execution Detail';
+  if (pathname === '/app/workflows/analytics') return 'Workflow Analytics';
+  if (pathname.startsWith('/app/workflows/') && pathname.endsWith('/editor')) {
+    return 'Visual Workflow Editor';
+  }
+  if (pathname.startsWith('/app/workflows/') && pathname.endsWith('/settings')) {
+    return 'Workflow Settings';
+  }
+  if (pathname.startsWith('/app/workflows/') && pathname.endsWith('/versions')) {
+    return 'Workflow Version History';
+  }
+  if (pathname.startsWith('/app/workflows/') && pathname.endsWith('/executions')) {
+    return 'Workflow Execution History';
+  }
+  if (pathname.startsWith('/app/workflows/')) return 'Workflow Detail';
+  if (pathname === '/app/knowledge-base/create') return 'Create Knowledge Base';
+  if (pathname === '/app/knowledge-base/upload') return 'Upload Knowledge Source';
+  if (pathname === '/app/knowledge-base/playground') return 'RAG Retrieval Playground';
+  if (pathname === '/app/knowledge-base/analytics') return 'Knowledge Analytics';
+  if (pathname.startsWith('/app/knowledge-base/documents/') && pathname.endsWith('/chunks')) {
+    return 'Document Chunks';
+  }
+  if (pathname.startsWith('/app/knowledge-base/documents/') && pathname.endsWith('/versions')) {
+    return 'Document Version History';
+  }
+  if (pathname.startsWith('/app/knowledge-base/documents/')) return 'Document Detail';
+  if (pathname.startsWith('/app/knowledge-base/') && pathname.endsWith('/documents')) {
+    return 'Collection Documents';
+  }
+  if (pathname.startsWith('/app/knowledge-base/') && pathname.endsWith('/settings')) {
+    return 'Knowledge Base Settings';
+  }
+  if (pathname.startsWith('/app/knowledge-base/') && pathname.endsWith('/agents')) {
+    return 'Agent Knowledge Mapping';
+  }
+  if (pathname.startsWith('/app/knowledge-base/')) return 'Knowledge Base Detail';
+  if (pathname === '/app/integrations/marketplace') return 'Integration Marketplace';
+  if (pathname === '/app/integrations/connected') return 'Connected Applications';
+  if (pathname === '/app/integrations/custom') return 'Custom API Connector Builder';
+  if (pathname === '/app/integrations/api') return 'REST API Testing Playground';
+  if (pathname === '/app/integrations/webhooks') return 'Webhook Management';
+  if (pathname.startsWith('/app/integrations/webhooks/')) return 'Webhook Endpoint Detail';
+  if (pathname === '/app/integrations/mcp') return 'MCP Connector Studio';
+  if (pathname === '/app/integrations/mcp/create') return 'Register MCP Server';
+  if (pathname.startsWith('/app/integrations/mcp/')) return 'MCP Server Detail';
+  if (pathname === '/app/integrations/logs') return 'Integration Activity Logs';
+  if (pathname === '/app/integrations/analytics') return 'Integration Analytics';
+  if (pathname.startsWith('/app/integrations/catalog/')) return 'Connector Catalog Detail';
+  if (pathname.startsWith('/app/integrations/connections/') && pathname.endsWith('/settings')) {
+    return 'Connection Settings';
+  }
+  if (pathname.startsWith('/app/integrations/connections/')) return 'Connected Application Detail';
+  if (pathname === '/app/analytics/shipments') return 'Shipment Performance Analytics';
+  if (pathname === '/app/analytics/fleet') return 'Fleet Performance Analytics';
+  if (pathname === '/app/analytics/voice-agents') return 'Voice AI Analytics';
+  if (pathname === '/app/analytics/incidents') return 'Incident Intelligence';
+  if (pathname === '/app/analytics/warehouses') return 'Warehouse Turnaround Analytics';
+  if (pathname === '/app/analytics/workflows') return 'Workflow Automation Analytics';
+  if (pathname === '/app/analytics/knowledge') return 'Knowledge Base Analytics';
+  if (pathname === '/app/analytics/integrations') return 'Integrations & MCP Analytics';
+  if (pathname === '/app/analytics/costs') return 'Operational Cost & Savings Estimator';
+  if (pathname === '/app/analytics/reports') return 'Operational Report Builder';
+  if (pathname.startsWith('/app/analytics/reports/')) return 'Saved Report Preview';
+  if (pathname === '/app/predictions/shipments') return 'Shipment Delay Risk Assessment';
+  if (pathname.startsWith('/app/predictions/shipments/')) return 'Shipment Risk Detail';
+  if (pathname === '/app/predictions/maintenance') return 'Predictive Maintenance Preview';
+  if (pathname === '/app/predictions/warehouse-delays') return 'Warehouse Congestion Prediction';
+  if (pathname === '/app/predictions/forecasts') return 'Operational Forecasting & Simulator';
+  if (pathname === '/app/predictions/recommendations') return 'AI Recommendation Center';
+  if (pathname === '/app/predictions/models') return 'Predictive Model Registry Preview';
+  if (pathname === '/app/billing/subscription') return 'Subscription Management';
+  if (pathname === '/app/billing/plans') return 'Plan Comparison';
+  if (pathname === '/app/billing/usage') return 'Usage and Allowances';
+  if (pathname === '/app/billing/usage/voice') return 'Voice AI Usage Metering';
+  if (pathname === '/app/billing/usage/ai') return 'AI and RAG Usage Metering';
+  if (pathname === '/app/billing/usage/workflows') return 'Workflow and Tracking Metering';
+  if (pathname === '/app/billing/invoices') return 'Demonstration Invoices';
+  if (pathname.startsWith('/app/billing/invoices/')) return 'Invoice Detail';
+  if (pathname === '/app/billing/payment-methods') return 'Payment Methods';
+  if (pathname === '/app/billing/transactions') return 'Transactions and Failure Simulator';
+  if (pathname === '/app/billing/estimator') return 'Billing Cost Estimator';
+  if (pathname === '/app/billing/alerts') return 'Budget and Usage Alerts';
+  if (pathname === '/app/billing/settings') return 'Billing Settings and Roles';
+  if (pathname === '/app/team/members') return 'Team Member Directory';
+  if (pathname.startsWith('/app/team/members/')) return 'Member Profile';
+  if (pathname === '/app/team/invitations') return 'Team Invitations';
+  if (pathname === '/app/team/roles/create') return 'Create Custom Role';
+  if (pathname === '/app/team/roles') return 'Roles Management';
+  if (pathname.startsWith('/app/team/roles/')) return 'Role Details';
+  if (pathname === '/app/team/permissions') return 'Permission Matrix';
+  if (pathname === '/app/team/departments') return 'Departments';
+  if (pathname.startsWith('/app/team/departments/')) return 'Department Detail';
+  if (pathname === '/app/team/branches') return 'Regional Offices and Branches';
+  if (pathname.startsWith('/app/team/branches/')) return 'Branch Detail';
+  if (pathname === '/app/settings/organization') return 'Organization Profile';
+  if (pathname === '/app/settings/workspace') return 'Workspace Preferences';
+  if (pathname === '/app/settings/security') return 'Security Center';
+  if (pathname === '/app/settings/notifications') return 'Notification Preferences';
+  if (pathname === '/app/settings/voice-ai') return 'Voice AI Organization Defaults';
+  if (pathname === '/app/settings/approval-policies') return 'Approval Policies';
+  if (pathname === '/app/settings/data-governance') return 'Data Governance';
+  if (pathname === '/app/settings/preferences') return 'Regional Scope Preferences';
+  if (pathname === '/app/profile/security') return 'Account Security Preview';
+  if (pathname === '/app/profile/sessions') return 'Simulated Sessions and Devices';
   return 'Workspace';
 }

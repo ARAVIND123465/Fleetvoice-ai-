@@ -39,7 +39,7 @@ export const QUICK_ACTIONS_LIST: ReadonlyArray<QuickActionItem> = [
     id: 'qa-incident',
     label: 'Report Incident',
     description: 'Log exception in Incident Management.',
-    to: '/app/incidents',
+    to: '/app/incidents/create',
   },
   {
     id: 'qa-workflow',

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { APP_NAV_GROUPS } from '@/config/appNavigation';
 import { canRoleAccessRoute } from '@/config/permissions';
 import { MOCK_SEARCH_ENTITIES, type SearchResultCategory } from '@/data/search.mock';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useAppUIStore } from '@/stores/appUI.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useWorkspaceStore } from '@/stores/workspace.store';
@@ -43,6 +44,7 @@ export function CommandPalette(): JSX.Element {
   const addRecentSearch = useAppUIStore((s) => s.addRecentSearch);
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const role = useAuthStore((s) => s.user.role);
+  const { canAccessResource } = usePermissions();
 
   const [query, setQuery] = useState<string>('');
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -79,11 +81,31 @@ export function CommandPalette(): JSX.Element {
         })),
     );
 
-    const entityItems: PaletteItem[] = MOCK_SEARCH_ENTITIES.filter(
-      (entity) =>
-        (entity.workspaceId === 'all' || entity.workspaceId === activeWorkspaceId) &&
-        canRoleAccessRoute(role, entity.to),
-    ).map((entity) => ({
+    const entityItems: PaletteItem[] = MOCK_SEARCH_ENTITIES.filter((entity) => {
+      if (entity.workspaceId !== 'all' && entity.workspaceId !== activeWorkspaceId) return false;
+      if (!canRoleAccessRoute(role, entity.to)) return false;
+      if (
+        entity.category === 'Vehicles' ||
+        entity.category === 'Shipments' ||
+        entity.category === 'Incidents'
+      ) {
+        const text = `${entity.title} ${entity.subtitle}`;
+        const inferredRegion = /salem|chennai|hosur|coimbatore|tamil|tn-/i.test(text)
+          ? 'Tamil Nadu'
+          : /bengaluru|mysuru|ka-/i.test(text)
+            ? 'Karnataka & South'
+            : /pune|nashik|hyderabad|deccan|mh-/i.test(text)
+              ? 'Telangana & Deccan'
+              : undefined;
+        if (
+          inferredRegion &&
+          !canAccessResource({ region: inferredRegion, resourceId: entity.id })
+        ) {
+          return false;
+        }
+      }
+      return true;
+    }).map((entity) => ({
       id: entity.id,
       category: entity.category,
       title: entity.title,
@@ -92,7 +114,7 @@ export function CommandPalette(): JSX.Element {
     }));
 
     return [...navItems, ...entityItems];
-  }, [activeWorkspaceId, role]);
+  }, [activeWorkspaceId, role, canAccessResource]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

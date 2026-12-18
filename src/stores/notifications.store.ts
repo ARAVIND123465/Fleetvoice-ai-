@@ -6,6 +6,8 @@ export interface NotificationsStoreState {
   items: AppNotificationItem[];
   markAsRead: (id: string) => void;
   markAllAsRead: (workspaceId: string) => void;
+  addNotification: (item: AppNotificationItem) => void;
+  resetNotifications: () => void;
   getWorkspaceNotifications: (workspaceId: string) => AppNotificationItem[];
   getUnreadCount: (workspaceId: string) => number;
 }
@@ -25,6 +27,16 @@ export const useNotificationsStore = create<NotificationsStoreState>((set, get) 
         item.workspaceId === workspaceId ? { ...item, read: true } : item,
       ),
     }));
+  },
+
+  addNotification: (item) => {
+    set((state) => ({
+      items: [item, ...state.items].slice(0, 40),
+    }));
+  },
+
+  resetNotifications: () => {
+    set({ items: MOCK_NOTIFICATIONS.map((item) => ({ ...item })) });
   },
 
   getWorkspaceNotifications: (workspaceId) =>

@@ -59,7 +59,7 @@ export default function TrackingAnalyticsPage(): JSX.Element {
         }
       />
 
-      <Suspense fallback={<LoadingSkeleton rows={5} />}>
+      <Suspense fallback={<LoadingSkeleton />}>
         <TrackingAnalyticsPanel
           locations={wsLocations}
           routes={wsRoutes}

@@ -139,7 +139,7 @@ export default function VehicleTrackingPage(): JSX.Element {
       )}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.45fr_1fr]">
-        <Suspense fallback={<LoadingSkeleton rows={5} />}>
+        <Suspense fallback={<LoadingSkeleton />}>
           <InteractiveFleetMap
             locations={[location]}
             routes={route ? [route] : []}

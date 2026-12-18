@@ -69,3 +69,18 @@ Object.defineProperty(window, 'scrollTo', {
   configurable: true,
   value: () => {},
 });
+
+if (typeof window.DOMMatrixReadOnly === 'undefined') {
+  class MockDOMMatrixReadOnly {
+    m11 = 1;
+    m22 = 1;
+    m41 = 0;
+    m42 = 0;
+    constructor() {}
+  }
+  Object.defineProperty(window, 'DOMMatrixReadOnly', {
+    writable: true,
+    configurable: true,
+    value: MockDOMMatrixReadOnly,
+  });
+}

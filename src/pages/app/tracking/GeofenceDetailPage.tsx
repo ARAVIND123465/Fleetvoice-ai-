@@ -61,7 +61,7 @@ export default function GeofenceDetailPage(): JSX.Element {
         title={geofence.name}
         description={`Center: ${geofence.centerLabel} (${geofence.region}) · Radius: ${geofence.radiusKm} km · Waiting Threshold: ${geofence.waitingThresholdMin} min`}
         badgeLabel={geofence.enabled ? 'Enabled' : 'Disabled'}
-        badgeTone={geofence.enabled ? 'success' : 'neutral'}
+        badgeTone={geofence.enabled ? 'success' : 'powder'}
         actions={
           <>
             <Link

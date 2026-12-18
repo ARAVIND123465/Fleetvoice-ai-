@@ -140,7 +140,7 @@ export default function GeofencesPage(): JSX.Element {
                   <StatusBadge
                     tone={
                       !geo.enabled
-                        ? 'neutral'
+                        ? 'navy'
                         : geo.geofenceType === 'Restricted operational zone'
                           ? 'coral'
                           : 'success'

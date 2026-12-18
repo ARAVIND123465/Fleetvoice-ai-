@@ -17,6 +17,7 @@ export default defineConfig({
           'charts-vendor': ['recharts'],
           'motion-vendor': ['framer-motion'],
           'map-vendor': ['leaflet'],
+          'flow-vendor': ['@xyflow/react'],
         },
       },
     },

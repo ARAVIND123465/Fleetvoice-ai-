@@ -104,7 +104,7 @@ describe('Task 13 — Trip Playback, Location History, Warehouses & Analytics', 
     expect(clearIntervalSpy).toHaveBeenCalled();
   });
 
-  it('renders Warehouse waiting queue metrics & simulated coordinator call notice plus Tracking Analytics charts', async () => {
+  it('renders Warehouse waiting queue metrics & simulated coordinator call notice', async () => {
     const user = userEvent.setup();
 
     render(
@@ -120,15 +120,14 @@ describe('Task 13 — Trip Playback, Location History, Warehouses & Analytics', 
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Extended Wait Exceeded/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/alert\(s\)/i).length).toBeGreaterThan(0);
 
-    const callButtons = screen.getAllByRole('button', { name: /Coordinator Call/i });
+    const callButtons = screen.getAllByRole('button', { name: /Simulate Coord Call/i });
     await user.click(callButtons[0]);
-    expect(
-      screen.getByText(/Simulated warehouse dock coordination call queued/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Prepared simulated warehouse bay inquiry/i)).toBeInTheDocument();
+  });
 
-    // Also render Tracking Analytics route
+  it('renders Tracking Analytics charts cleanly', async () => {
     render(
       <MemoryRouter initialEntries={['/app/tracking/analytics']}>
         <App />

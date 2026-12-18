@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Lock, Search, Wrench } from 'lucide-react';
+import { ExternalLink, Lock, Search, Wrench } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { BUSINESS_TOOLS_REGISTRY } from '@/data/businessTools.mock';
+import { useIntegrationsStore } from '@/stores/integrations.store';
+import { useWorkspaceStore } from '@/stores/workspace.store';
 import type { BusinessTool, BusinessToolCategory, BusinessToolId } from '@/types/agentTool.types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { cn } from '@/lib/utils';
@@ -12,6 +15,7 @@ const TOOL_CATEGORIES: ReadonlyArray<'All' | BusinessToolCategory> = [
   'Incident Management',
   'Dispatch & Notifications',
   'Approvals & Recovery',
+  'Knowledge & Policy Retrieval',
 ];
 
 interface BusinessToolRegistryProps {
@@ -23,6 +27,15 @@ export function BusinessToolRegistry({
   enabledToolIds,
   onToggleTool,
 }: BusinessToolRegistryProps): JSX.Element {
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const allConnections = useIntegrationsStore((s) => s.connections);
+  const wsConnectedCount = useMemo(
+    () =>
+      allConnections.filter(
+        (c) => c.workspaceId === activeWorkspaceId && c.status !== 'Simulated disconnected',
+      ).length,
+    [allConnections, activeWorkspaceId],
+  );
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | BusinessToolCategory>('All');
   const [inspectedTool, setInspectedTool] = useState<BusinessTool | null>(null);
@@ -50,7 +63,23 @@ export function BusinessToolRegistry({
             {BUSINESS_TOOLS_REGISTRY.length} Enabled)
           </strong>
         </div>
-        <StatusBadge tone="powder">No External API Execution</StatusBadge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/app/integrations"
+            className="inline-flex items-center gap-1 rounded-xl border border-navy/15 bg-frost px-2.5 py-1 text-[11px] font-semibold text-navy hover:bg-powder-soft"
+          >
+            {wsConnectedCount} Integration Connectors
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </Link>
+          <Link
+            to="/app/integrations/mcp"
+            className="inline-flex items-center gap-1 rounded-xl border border-navy/15 bg-surface px-2.5 py-1 text-[11px] font-semibold text-navy hover:bg-powder-soft"
+          >
+            MCP Studio
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </Link>
+          <StatusBadge tone="powder">No External API Execution</StatusBadge>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2.5">

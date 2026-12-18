@@ -52,13 +52,34 @@ export type BusinessToolId =
   | 'get_geofence_events'
   | 'get_location_alerts'
   | 'prepare_location_incident'
-  | 'request_location_update';
+  | 'request_location_update'
+  | 'get_incident_details'
+  | 'get_active_incidents'
+  | 'check_duplicate_incident'
+  | 'assign_incident_operator'
+  | 'prepare_recovery_plan'
+  | 'get_available_replacement_vehicles'
+  | 'prepare_revised_eta'
+  | 'escalate_incident'
+  | 'record_recovery_result'
+  | 'prepare_resolution_summary'
+  | 'search_knowledge_base'
+  | 'retrieve_document_chunks'
+  | 'get_document_details'
+  | 'get_approved_company_policy'
+  | 'get_driver_safety_guidelines'
+  | 'get_breakdown_recovery_procedure'
+  | 'get_warehouse_procedure'
+  | 'get_incident_escalation_policy'
+  | 'get_customer_support_policy'
+  | 'report_knowledge_gap';
 
 export type BusinessToolCategory =
   | 'Verification & Lookup'
   | 'Incident Management'
   | 'Dispatch & Notifications'
-  | 'Approvals & Recovery';
+  | 'Approvals & Recovery'
+  | 'Knowledge & Policy Retrieval';
 
 export interface BusinessTool {
   id: BusinessToolId;

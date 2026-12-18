@@ -118,11 +118,11 @@ export function IncidentDetailDrawer({
             </div>
 
             <Link
-              to="/app/incidents"
+              to={`/app/incidents/${incident.id}`}
               onClick={onClose}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'w-full')}
             >
-              Open Incident Management Module
+              Inspect Full Incident &amp; Recovery →
             </Link>
           </div>
         ) : null}

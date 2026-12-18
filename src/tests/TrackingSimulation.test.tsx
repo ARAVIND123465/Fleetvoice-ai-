@@ -134,7 +134,7 @@ describe('Task 13 — Simulation Engine, Freshness Thresholds, Alert Resolution,
     await user.click(screen.getByRole('button', { name: /Reset tracking simulation/i }));
     expect(useTrackingStore.getState().simulation.status).toBe('idle');
 
-    // Verify Voice AI location tools execute deterministically and return Awaiting approval for write/incident tools
+    // Verify Voice AI location tools execute deterministically and return Proposed requiring human approval
     const storeState = useTrackingStore.getState();
     const warehouses = useCustomersStore.getState().warehouses;
 
@@ -143,30 +143,33 @@ describe('Task 13 — Simulation Engine, Freshness Thresholds, Alert Resolution,
       { vehicleReg: 'KA-01-FB-2041' },
       { ...storeState, warehouses },
     );
-    expect(locResult.status).toBe('Succeeded');
-    expect(locResult.outputJson).toContain('NH-44 near Salem Toll');
+    expect(locResult.ok).toBe(true);
+    expect(locResult.simulated).toBe(true);
+    expect(locResult.message).toContain('NH-44 near Salem Toll');
 
     const lastKnown = executeTrackingBusinessTool(
       'get_last_known_location',
       { vehicleReg: 'AP-28-TR-3310' },
       { ...storeState, warehouses },
     );
-    expect(lastKnown.status).toBe('Succeeded');
-    expect(lastKnown.outputJson).toContain('Shamshabad Workshop Bay 3');
+    expect(lastKnown.ok).toBe(true);
+    expect(lastKnown.message).toContain('Shamshabad Workshop Bay 3');
 
     const depotResult = executeTrackingBusinessTool(
       'get_nearest_approved_depot',
       { region: 'Tamil Nadu' },
       { ...storeState, warehouses },
     );
-    expect(depotResult.status).toBe('Succeeded');
+    expect(depotResult.ok).toBe(true);
 
     const incidentProposal = executeTrackingBusinessTool(
       'prepare_location_incident',
       { vehicleReg: 'KA-01-FB-2041', reason: 'Simulated halt exceeded threshold' },
       { ...storeState, warehouses },
     );
-    expect(incidentProposal.status).toBe('Awaiting approval');
+    expect(incidentProposal.ok).toBe(true);
+    expect(incidentProposal.data.status).toBe('Proposed');
+    expect(incidentProposal.data.requiresHumanApproval).toBe(true);
   });
 
   it('respects prefers-reduced-motion by disabling map urgent pulse animations', async () => {

@@ -1,1 +1,0 @@
-import{j as r}from"./motion-vendor-C0Tuw2oL.js";import{a as s}from"./index-p4BwFIxx.js";function e({children:a,className:o}){return r.jsx("div",{className:s("mx-auto w-full max-w-[1240px] space-y-6",o),children:a})}export{e as P};

@@ -116,8 +116,9 @@ export default function IntegrationSetupPage(): JSX.Element {
         )}
 
         <p className="text-xs text-navy-muted">
-          Selected ({selectedIntegrations.length}): Marked for later setup only. No official
-          partnerships are claimed and no external connections are established.
+          Selected ({selectedIntegrations.length}): Marked for later setup inside the workspace
+          Integrations Marketplace &amp; MCP Studio (`/app/integrations`). No official partnerships
+          are claimed and no external connections are established.
         </p>
       </div>
 

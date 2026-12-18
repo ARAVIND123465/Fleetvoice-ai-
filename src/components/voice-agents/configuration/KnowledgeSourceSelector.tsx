@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Search } from 'lucide-react';
+import { BookOpen, ExternalLink, FlaskConical, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { MOCK_KNOWLEDGE_SOURCES } from '@/data/businessTools.mock';
+import { useKnowledgeBaseStore } from '@/stores/knowledgeBase.store';
+import { useWorkspaceStore } from '@/stores/workspace.store';
 import type { KnowledgeCategory } from '@/types/voiceAgent.types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { cn } from '@/lib/utils';
@@ -25,6 +28,15 @@ export function KnowledgeSourceSelector({
   selectedIds,
   onToggleSource,
 }: KnowledgeSourceSelectorProps): JSX.Element {
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const allKbs = useKnowledgeBaseStore((s) => s.knowledgeBases);
+  const wsKbsCount = useMemo(
+    () =>
+      allKbs.filter(
+        (kb) => kb.workspaceId === activeWorkspaceId && kb.publicationStatus !== 'Archived',
+      ).length,
+    [allKbs, activeWorkspaceId],
+  );
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | KnowledgeCategory>('All');
   const [previewId, setPreviewId] = useState<string>(MOCK_KNOWLEDGE_SOURCES[0].id);
@@ -52,7 +64,23 @@ export function KnowledgeSourceSelector({
           <BookOpen className="h-4 w-4 text-navy" aria-hidden="true" />
           <strong className="text-sm font-bold text-navy">Simulated Knowledge Base Sources</strong>
         </div>
-        <StatusBadge tone="powder">{selectedIds.length} Selected Documents</StatusBadge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/app/knowledge-base"
+            className="inline-flex items-center gap-1 rounded-xl border border-navy/15 bg-frost px-2.5 py-1 text-[11px] font-semibold text-navy hover:bg-powder-soft"
+          >
+            {wsKbsCount} Workspace KBs
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </Link>
+          <Link
+            to="/app/knowledge-base/playground"
+            className="inline-flex items-center gap-1 rounded-xl border border-navy/15 bg-surface px-2.5 py-1 text-[11px] font-semibold text-navy hover:bg-powder-soft"
+          >
+            <FlaskConical className="h-3 w-3 text-coral-deep" aria-hidden="true" />
+            Test Retrieval
+          </Link>
+          <StatusBadge tone="powder">{selectedIds.length} Selected Documents</StatusBadge>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2.5">

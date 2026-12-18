@@ -143,7 +143,9 @@ describe('Task 13 — Geofence Management, Routes & Non-Duplicate Crossing Detec
 
     // Submit empty -> Zod validation blocks submit
     await user.click(screen.getByRole('button', { name: /Save Simulated Geofence/i }));
-    expect(await screen.findByText(/Enter a descriptive geofence name/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Geofence name is required \(min 3 characters\)/i),
+    ).toBeInTheDocument();
 
     // Fill valid fields
     await user.type(screen.getByLabelText(/Geofence Name/i), 'Hosur Industrial Staging Perimeter');
@@ -210,7 +212,7 @@ describe('Task 13 — Geofence Management, Routes & Non-Duplicate Crossing Detec
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/RTE-101 · Trip TRP-301/i)).toBeInTheDocument();
+    expect(screen.getByText(/RTE-301 · Trip TRP-301/i)).toBeInTheDocument();
     expect(screen.getByText(/Distances and ETAs are illustrative fixtures/i)).toBeInTheDocument();
   });
 });

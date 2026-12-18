@@ -1,0 +1,1 @@
+import{r as s}from"./motion-vendor-C0Tuw2oL.js";import{U as c,bM as i}from"./index-D_QnXZI-.js";function n(e){const r=c(o=>o.getActiveWorkspace()),t=i(o=>o.executions);return s.useMemo(()=>t.filter(o=>o.workspaceId===r.id&&(!e||o.workflowId===e)),[t,r.id,e])}export{n as u};

@@ -1,0 +1,82 @@
+import type { FAQEntry } from '@/types/knowledgeBase.types';
+
+export const INITIAL_FAQ_ENTRIES: ReadonlyArray<FAQEntry> = [
+  {
+    id: 'FAQ-101',
+    workspaceId: 'ws-primary',
+    knowledgeBaseId: 'KB-103',
+    question: 'What should a driver do first when a truck breaks down on the highway?',
+    approvedAnswer:
+      'Confirm the vehicle is parked safely clear of active traffic lanes, turn on hazard warning lamps, place reflective cones 30 meters behind, and report the breakdown to the dispatcher to await authorized recovery instructions.',
+    category: 'Vehicle Breakdown Recovery',
+    language: 'English',
+    alternativeVariations: [
+      'Driver breakdown safety steps on NH-44',
+      'What happens when heavy vehicle stops on highway?',
+    ],
+    relatedDocumentId: 'DOC-101',
+    publicationStatus: 'Published',
+    lastReviewedDate: '2026-12-14',
+    createdBy: 'Aravindhan R.',
+  },
+  {
+    id: 'FAQ-102',
+    workspaceId: 'ws-primary',
+    knowledgeBaseId: 'KB-103',
+    question: 'நெடுஞ்சாலையில் வாகனம் பழுதானால் ஓட்டுநர் முதலில் என்ன செய்ய வேண்டும்? (Tamil SOP)',
+    approvedAnswer:
+      'வாகனத்தை பாதுகாப்பான இடத்தில் நிறுத்தி, எச்சரிக்கை விளக்குகளை (Hazard Lights) இயக்கவும். உடனடியாக டிஸ்பேட்சருக்கு தகவல் தெரிவித்து அங்கீகரிக்கப்பட்ட மீட்பு வழிமுறைக்காக காத்திருக்கவும்.',
+    category: 'Vehicle Breakdown Recovery',
+    language: 'Tamil',
+    alternativeVariations: ['நெடுஞ்சாலை பழுது பாதுகாப்பு விதிகள்', 'Breakdown help Tamil script'],
+    relatedDocumentId: 'DOC-102',
+    publicationStatus: 'Published',
+    lastReviewedDate: '2026-12-14',
+    createdBy: 'Aravindhan R.',
+  },
+  {
+    id: 'FAQ-103',
+    workspaceId: 'ws-primary',
+    knowledgeBaseId: 'KB-105',
+    question: 'गेट B पर ट्रक को 30 मिनट से अधिक इंतजार करना पड़े तो क्या करें? (Hindi Warehouse FAQ)',
+    approvedAnswer:
+      '30 मिनट से अधिक प्रतीक्षा होने पर डिपो सुपरवाइज़र को तुरंत सूचित करें और यार्ड में उपलब्ध वैकल्पिक खाली बे की जांच करें।',
+    category: 'Warehouse Procedures',
+    language: 'Hindi',
+    alternativeVariations: ['Gate B dock waiting rule Hindi', 'Depot delay escalation'],
+    relatedDocumentId: 'DOC-104',
+    publicationStatus: 'Published',
+    lastReviewedDate: '2026-12-11',
+    createdBy: 'Meena S.',
+  },
+  {
+    id: 'FAQ-104',
+    workspaceId: 'ws-primary',
+    knowledgeBaseId: 'KB-101',
+    question: 'ದಿನನಿತ್ಯದ ಚೆಕ್-ಇನ್ ಕರೆಯಲ್ಲಿ ಚಾಲಕರು ಯಾವ ವಿವರಗಳನ್ನು ಖಚಿತಪಡಿಸಬೇಕು? (Kannada SOP)',
+    approvedAnswer:
+      'ಚಾಲಕರ ಪೂರ್ಣ ಹೆಸರು, ವಾಹನ ನೋಂದಣಿ ಸಂಖ್ಯೆ (KA-05/KA-01) ಹಾಗೂ ಶೀಘ್ರ ತಲುಪುವ ಸಮಯವನ್ನು (ETA) ಖಚಿತಪಡಿಸಬೇಕು.',
+    category: 'Fleet Operations SOPs',
+    language: 'Kannada',
+    alternativeVariations: ['Kannada driver check-in verification', 'Daily call check questions'],
+    relatedDocumentId: 'DOC-102',
+    publicationStatus: 'Draft',
+    lastReviewedDate: '2026-12-18',
+    createdBy: 'Deepak K.',
+  },
+  {
+    id: 'FAQ-201',
+    workspaceId: 'ws-west-freight',
+    knowledgeBaseId: 'KB-201',
+    question: 'पुणे हब से निकलने से पहले ई-वे बिल की न्यूनतम वैधता कितनी होनी चाहिए?',
+    approvedAnswer:
+      'मुंबई टर्मिनल पर अनुमानित आगमन समय से कम से कम 4 घंटे अतिरिक्त ई-वे बिल वैधता होनी अनिवार्य है।',
+    category: 'Freight Booking Policies',
+    language: 'Hindi',
+    alternativeVariations: ['Pune Mumbai e-way bill rule'],
+    relatedDocumentId: 'DOC-201',
+    publicationStatus: 'Published',
+    lastReviewedDate: '2026-12-15',
+    createdBy: 'Sanjay P.',
+  },
+];

@@ -92,6 +92,17 @@ export function LocationAlertDrawer({
               >
                 Track Vehicle
               </Link>
+              <Link
+                to={
+                  alert.incidentRef
+                    ? `/app/incidents/${alert.incidentRef}`
+                    : '/app/incidents/create'
+                }
+                onClick={onClose}
+                className="rounded-xl border border-navy/15 bg-frost px-3 py-2 font-semibold text-navy"
+              >
+                {alert.incidentRef ? `Inspect ${alert.incidentRef}` : 'Report Incident'}
+              </Link>
             </div>
           </div>
         ) : null}
