@@ -13,6 +13,25 @@ dist-ssr/
 .env
 .env.local
 .env.*.local
+!.env.example
+!backend/.env.example
+
+# Python / FastAPI backend
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+
+# Database dumps & local backups
+backups/
+*.dump
 
 # Testing & reports
 coverage/

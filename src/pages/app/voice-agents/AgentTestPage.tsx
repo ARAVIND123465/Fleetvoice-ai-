@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { ArrowLeft, Edit3 } from 'lucide-react';
+import { ArrowLeft, Edit3, Mic } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { FRONTEND_ENV } from '@/config/env';
 import { useVoiceAgentsStore } from '@/stores/voiceAgents.store';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -54,6 +55,15 @@ export default function AgentTestPage(): JSX.Element {
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               All Agents
             </Link>
+            {FRONTEND_ENV.liveVoiceLabEnabled ? (
+              <Link
+                to="/app/voice-ai"
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')}
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                Live Voice Lab (Beta)
+              </Link>
+            ) : null}
             <Link to={`/app/voice-agents/${agent.id}`} className="btn-primary gap-1.5 text-xs">
               <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
               Edit Configuration

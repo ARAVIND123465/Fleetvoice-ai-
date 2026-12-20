@@ -27,6 +27,7 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 const AppDashboardPage = lazy(() => import('@/pages/app/DashboardPage'));
+const AppLiveVoiceLabPage = lazy(() => import('@/pages/app/voice-ai/LiveVoiceLabPage'));
 const AppAgentListPage = lazy(() => import('@/pages/app/voice-agents/AgentListPage'));
 const AppAgentTemplatesPage = lazy(() => import('@/pages/app/voice-agents/AgentTemplatesPage'));
 const AppCreateAgentPage = lazy(() => import('@/pages/app/voice-agents/CreateAgentPage'));
@@ -335,6 +336,7 @@ export default function App(): JSX.Element {
           <Route path="/app" element={<AppLayout />}>
             <Route index element={<Navigate to="/app/dashboard" replace />} />
             <Route path="dashboard" element={<AppDashboardPage />} />
+            <Route path="voice-ai" element={<AppLiveVoiceLabPage />} />
             <Route path="voice-agents" element={<AppAgentListPage />} />
             <Route path="voice-agents/templates" element={<AppAgentTemplatesPage />} />
             <Route path="voice-agents/create" element={<AppCreateAgentPage />} />

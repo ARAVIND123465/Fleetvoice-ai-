@@ -1,0 +1,213 @@
+"""Application environment settings powered by Pydantic Settings V2."""
+
+import json
+from functools import lru_cache
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+
+class Settings(BaseSettings):
+    """Typed runtime configuration loaded cleanly from environment variables or .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    APP_NAME: str = "FleetVoice AI API"
+    APP_ENV: Literal["development", "staging", "production", "test"] = "development"
+    APP_VERSION: str = "0.1.0"
+    API_V1_PREFIX: str = "/api/v1"
+    DEBUG: bool = True
+    HOST: str = "127.0.0.1"
+    PORT: int = Field(default=8000, ge=1, le=65535)
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173"]
+    )
+    DOCS_ENABLED: bool | None = None
+
+    # Database architecture: Synchronous SQLAlchemy 2.0 + Psycopg 3
+    DATABASE_URL: str | None = None
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = Field(default=5433, ge=1, le=65535)
+    POSTGRES_DB: str = "fleetvoice_db"
+    POSTGRES_USER: str = "fleetvoice_user"
+    POSTGRES_PASSWORD: str = ""
+    DB_POOL_SIZE: int = Field(default=5, ge=1, le=100)
+    DB_MAX_OVERFLOW: int = Field(default=10, ge=0, le=100)
+    DB_POOL_TIMEOUT: int = Field(default=30, ge=1, le=300)
+    DB_POOL_RECYCLE: int = Field(default=1800, ge=60)
+    DB_CONNECT_TIMEOUT: int = Field(default=3, ge=1, le=30)
+    DB_ECHO: bool = False
+
+    # Generative AI / Gemini LLM configuration (server-side only; never expose to frontend)
+    GEMINI_API_KEY: str = Field(default="", repr=False)
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    LLM_TEMPERATURE: float = Field(default=0.3, ge=0.0, le=2.0)
+    LLM_MAX_OUTPUT_TOKENS: int = Field(default=512, ge=32, le=4096)
+    LLM_TIMEOUT_SECONDS: int = Field(default=30, ge=1, le=120)
+    LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
+    AI_MEMORY_MAX_MESSAGES: int = Field(default=20, ge=2, le=100)
+    AI_MEMORY_TTL_SECONDS: int = Field(default=1800, ge=60, le=86400)
+    AI_MAX_ACTIVE_SESSIONS: int = Field(default=500, ge=10, le=10000)
+    AI_RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=1000)
+    AI_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    AI_MAX_MESSAGE_LENGTH: int = Field(default=2000, ge=50, le=10000)
+
+    # ElevenLabs Speech-to-Text settings (server-side only; zero Sarvam dependencies)
+    ELEVENLABS_API_KEY: str = Field(default="", repr=False)
+    ELEVENLABS_BASE_URL: str = "https://api.elevenlabs.io"
+    STT_PROVIDER: Literal["elevenlabs"] = "elevenlabs"
+    STT_MODEL: str = "scribe_v3"
+    STT_DEFAULT_LANGUAGE: str = "en-IN"
+    STT_TIMEOUT_SECONDS: int = Field(default=30, ge=1, le=120)
+    STT_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
+    STT_MAX_AUDIO_SIZE_MB: int = Field(default=10, ge=1, le=50)
+    STT_MAX_AUDIO_DURATION_SECONDS: int = Field(default=30, ge=1, le=120)
+    STT_MAX_CONCURRENT_REQUESTS: int = Field(default=2, ge=1, le=20)
+    STT_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=500)
+    STT_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    STT_MONTHLY_ESTIMATED_SECONDS_BUDGET: int = Field(default=3600, ge=30, le=100000)
+    STT_ENABLE_LOGGING: bool | None = None
+
+    # ElevenLabs Text-to-Speech settings (server-side only; never expose to frontend)
+    TTS_PROVIDER: Literal["elevenlabs"] = "elevenlabs"
+    TTS_MODEL: str = "eleven_v3"
+    TTS_VOICE_ID: str = ""
+    TTS_VOICE_LOGISTICS_ID: str = ""
+    TTS_VOICE_DRIVER_ID: str = ""
+    TTS_VOICE_FLEET_OPS_ID: str = ""
+    TTS_VOICE_CUSTOMER_ID: str = ""
+    TTS_OUTPUT_FORMAT: str = "mp3_44100_128"
+    TTS_DEFAULT_LANGUAGE: str = "en-IN"
+    TTS_TIMEOUT_SECONDS: int = Field(default=30, ge=1, le=120)
+    TTS_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
+    TTS_MAX_TEXT_LENGTH: int = Field(default=1000, ge=50, le=5000)
+    TTS_MAX_CONCURRENT_REQUESTS: int = Field(default=2, ge=1, le=20)
+    TTS_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=500)
+    TTS_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    TTS_DAILY_CHARACTER_BUDGET: int = Field(default=2000, ge=100, le=1000000)
+    TTS_MAX_AUDIO_RESPONSE_BYTES: int = Field(default=5242880, ge=10240, le=20971520)
+    TTS_ENABLE_LOGGING: bool | None = None
+    TTS_VOICE_CACHE_TTL_SECONDS: int = Field(default=300, ge=10, le=3600)
+
+    # Real-time WebSocket Voice Streaming & VAD settings (disabled outside dev opt-in)
+    REALTIME_VOICE_ENABLED: bool = False
+    REALTIME_STT_PROVIDER: Literal["elevenlabs"] = "elevenlabs"
+    REALTIME_STT_MODEL: str = "scribe_v3_live"
+    REALTIME_TTS_MODEL: str = "eleven_v3"
+    REALTIME_TTS_OUTPUT_FORMAT: str = "pcm_16000"
+    REALTIME_AUDIO_FORMAT: str = "pcm_16000"
+    REALTIME_SAMPLE_RATE: int = Field(default=16000, ge=8000, le=48000)
+    REALTIME_AUDIO_CHANNELS: int = Field(default=1, ge=1, le=2)
+    REALTIME_AUDIO_CHUNK_MS: int = Field(default=100, ge=20, le=500)
+    REALTIME_COMMIT_STRATEGY: Literal["vad", "manual"] = "vad"
+    VAD_SILENCE_THRESHOLD_SECONDS: float = Field(default=1.5, ge=0.2, le=3.0)
+    REALTIME_MAX_SESSION_SECONDS: int = Field(default=120, ge=15, le=900)
+    REALTIME_MAX_TURN_SECONDS: int = Field(default=30, ge=5, le=120)
+    REALTIME_IDLE_TIMEOUT_SECONDS: int = Field(default=15, ge=5, le=120)
+    REALTIME_MAX_CONCURRENT_SESSIONS: int = Field(default=1, ge=1, le=20)
+    REALTIME_MAX_TURNS: int = Field(default=6, ge=1, le=50)
+    REALTIME_MAX_BUFFER_BYTES: int = Field(default=524288, ge=32768, le=5242880)
+    REALTIME_DAILY_AUDIO_SECONDS_BUDGET: int = Field(default=1800, ge=30, le=100000)
+    REALTIME_DAILY_CHARACTER_BUDGET: int = Field(default=4000, ge=100, le=1000000)
+    REALTIME_CLIENT_RATE_LIMIT: int = Field(default=10, ge=1, le=200)
+    REALTIME_CLIENT_RATE_WINDOW_SECONDS: int = Field(default=60, ge=10, le=3600)
+    REALTIME_SESSION_TOKEN_TTL_SECONDS: int = Field(default=120, ge=30, le=600)
+    REALTIME_SESSION_SECRET: str = Field(default="", repr=False)
+
+    # Multilingual Voice Intelligence & Language Detection settings
+    DEFAULT_LANGUAGE: str = "en-IN"
+    SUPPORTED_LANGUAGES: list[str] = Field(default_factory=lambda: ["en-IN", "ta-IN", "hi-IN", "kn-IN"])
+    AUTO_LANGUAGE_DETECTION: bool = True
+    CODE_SWITCHING_ENABLED: bool = True
+    LANGUAGE_SWITCH_CONFIRMATION: bool = True
+    REALTIME_MULTILINGUAL_MODE: bool = False
+    MULTILINGUAL_TTS_MODEL: str = "eleven_v3"
+
+    @field_validator("API_V1_PREFIX")
+    @classmethod
+    def normalize_api_prefix(cls, value: str) -> str:
+        """Ensure API prefix always starts with a leading slash and no trailing slash."""
+        stripped = value.strip()
+        if not stripped.startswith("/"):
+            stripped = f"/{stripped}"
+        return stripped.rstrip("/") or "/api/v1"
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: Any) -> list[str]:
+        """Parse comma-separated strings or JSON arrays and reject unsafe wildcards."""
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON must be a list of origin strings.")
+                origins = [str(item).strip() for item in parsed if str(item).strip()]
+            else:
+                origins = [item.strip() for item in raw.split(",") if item.strip()]
+        elif isinstance(value, list):
+            origins = [str(item).strip() for item in value if str(item).strip()]
+        else:
+            raise ValueError("CORS_ORIGINS must be a list or comma-separated string.")
+
+        if "*" in origins:
+            raise ValueError("Wildcard '*' origin is disallowed for credentialed CORS.")
+        return origins
+
+    @field_validator("SUPPORTED_LANGUAGES", mode="before")
+    @classmethod
+    def parse_supported_languages(cls, value: Any) -> list[str]:
+        """Parse comma-separated strings or JSON arrays of application BCP-47 tags."""
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return ["en-IN"]
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError("SUPPORTED_LANGUAGES JSON must be a list of strings.")
+                items = [str(item).strip() for item in parsed if str(item).strip()]
+            else:
+                items = [item.strip() for item in raw.split(",") if item.strip()]
+        elif isinstance(value, list):
+            items = [str(item).strip() for item in value if str(item).strip()]
+        else:
+            raise ValueError("SUPPORTED_LANGUAGES must be a list or comma-separated string.")
+        return list(dict.fromkeys(items)) or ["en-IN"]
+
+    @property
+    def docs_enabled(self) -> bool:
+        """Expose Swagger/ReDoc only when explicitly enabled or in non-production environments."""
+        if self.DOCS_ENABLED is not None:
+            return self.DOCS_ENABLED
+        return self.APP_ENV != "production"
+
+    @property
+    def sqlalchemy_database_url(self) -> URL | str:
+        """Return configured DATABASE_URL or build a safely escaped Psycopg 3 URL."""
+        if self.DATABASE_URL:
+            return self.DATABASE_URL
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD or None,
+            host=self.POSTGRES_HOST,
+            port=self.POSTGRES_PORT,
+            database=self.POSTGRES_DB,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached runtime settings instance."""
+    return Settings()

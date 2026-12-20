@@ -1,5 +1,6 @@
-import { BarChart3, History, Megaphone } from 'lucide-react';
+import { BarChart3, History, Megaphone, Mic } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { FRONTEND_ENV } from '@/config/env';
 import { useWorkspaceStore } from '@/stores/workspace.store';
 import { LiveCallDashboard } from '@/components/conversations/live/LiveCallDashboard';
 import { PageContainer } from '@/components/shared/PageContainer';
@@ -20,6 +21,15 @@ export default function LiveCallsPage(): JSX.Element {
         badgeTone="coral"
         actions={
           <>
+            {FRONTEND_ENV.liveVoiceLabEnabled ? (
+              <Link
+                to="/app/voice-ai"
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')}
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                Live Voice Lab
+              </Link>
+            ) : null}
             <Link
               to="/app/conversations"
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')}
