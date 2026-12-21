@@ -90,7 +90,7 @@ TTS_MAX_CONCURRENT_REQUESTS=2
 TTS_DAILY_CHARACTER_BUDGET=2000
 ```
 
-> **Documentation:** See [docs/speech-to-text.md](../docs/speech-to-text.md), [docs/text-to-speech.md](../docs/text-to-speech.md), [docs/voice-ai-pipeline.md](../docs/voice-ai-pipeline.md), and [docs/realtime-voice-architecture.md](../docs/realtime-voice-architecture.md).
+> **Documentation:** See [docs/speech-to-text.md](../docs/speech-to-text.md), [docs/text-to-speech.md](../docs/text-to-speech.md), [docs/voice-ai-pipeline.md](../docs/voice-ai-pipeline.md), [docs/realtime-voice-architecture.md](../docs/realtime-voice-architecture.md), and [docs/multilingual-ai-architecture.md](../docs/multilingual-ai-architecture.md).
 
 ---
 
@@ -111,7 +111,9 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 | `GET /api/v1/health/live` | Process liveness | Returns `200` when HTTP server is alive |
 | `GET /api/v1/health/db` | Database probe | Real SQLAlchemy `SELECT 1` probe (`503` when DB not running) |
 | `GET /api/v1/health/ready` | Readiness summary | Reports PostgreSQL + unconfigured Redis/Celery honestly |
-| `POST /api/v1/ai/chat` | Logistics LLM chat | Generates multilingual responses (`English`, `Tamil`, `Hindi`, `Kannada`), rate-limited |
+| `POST /api/v1/ai/chat` | Logistics LLM chat | Generates multilingual responses (`English`, `Tamil`, `Hindi`, `Kannada`, `auto`), rate-limited |
+| `GET /api/v1/ai/languages` | Language capabilities | Lists EN/TA/HI/KN locale & vendor code capabilities without leaking secrets |
+| `PATCH /api/v1/ai/sessions/{session_id}/language` | Session language switch | Updates active session preference cleanly without erasing turn history |
 | `POST /api/v1/ai/speech/transcribe` | ElevenLabs STT | Validates audio (`<=10MB`, `<=30s`, WAV/MP3/WebM/OGG/M4A/FLAC) and returns transcript + normalized language |
 | `POST /api/v1/ai/speech/chat` | Speech-to-Gemini | Transcribes audio via ElevenLabs, maintains temporary session history, and returns Gemini guidance |
 | `GET /api/v1/ai/speech/voices` | Approved voice profiles | Returns 4 curated personas & cached account availability without private IDs |
@@ -120,6 +122,17 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 | `GET /api/v1/ai/voice/realtime/status` | Realtime capability check | Reports opt-in `REALTIME_VOICE_ENABLED` flag, models, and daily budget snapshot |
 | `POST /api/v1/ai/voice/realtime/token` | Realtime WS authorization | Validates Origin & quotas cleanly and mints single-use HMAC WebSocket token |
 | `WS /api/v1/ai/voice/realtime` | Realtime Voice & VAD WS | Streams PCM16 audio <-> ElevenLabs Realtime STT + Gemini Stream + Streaming TTS |
+| `GET /api/v1/ai/agents/capabilities` | LangGraph agent status | Reports `AGENT_ENGINE_ENABLED`, intents, workflows & non-executing policy flags |
+| `POST /api/v1/ai/agents/run` | LangGraph agent turn | Executes stateful workflow planning, safety, entities & human-approval gate |
+| `GET /api/v1/ai/agents/runs/{run_id}` | Agent run lookup | Returns sanitized operational status strictly to owning `session_id` |
+| `POST /api/v1/ai/agents/sessions/{session_id}/reset` | Reset agent thread | Erases temporary checkpoints & history cleanly for one session |
+| `GET /api/v1/demo/status` | Public demo capability check | Reports sanitized public demo config & limits (strictly disabled by default) |
+| `POST /api/v1/demo/sessions` | Create public demo session | Validates Origin, daily/IP caps, and mints short-lived HMAC `X-Demo-Token` |
+| `PATCH /api/v1/demo/sessions/{session_id}/language` | Demo language switch | Switches `auto` / EN / TA / HI / KN cleanly inside an active demo session |
+| `POST /api/v1/demo/sessions/{session_id}/text-turn` | Demo text fallback | Executes bounded Gemini demo text turn when microphone access is unavailable |
+| `POST /api/v1/demo/sessions/{session_id}/voice-turn` | Demo turn-based audio | Executes batch STT -> Gemini -> TTS demo turn fallback |
+| `WS /api/v1/demo/voice` | Public demo streaming WS | Bidirectional realtime voice demo reusing `RealtimeSession` with isolated budgets |
+| `DELETE /api/v1/demo/sessions/{session_id}` | Close public demo session | Revokes demo token, releases slot, and purges temporary memory |
 | `DELETE /api/v1/ai/sessions/{session_id}` | Reset temporary memory | Clears session history cleanly; no public GET transcript route |
 | `GET /docs`, `/redoc`, `/openapi.json` | OpenAPI docs | Active in non-production environments |
 

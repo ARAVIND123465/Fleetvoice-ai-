@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -23,7 +24,7 @@ from app.ai.realtime.events import build_server_event, parse_client_event
 from app.ai.realtime.turn_manager import TurnManager
 from app.ai.realtime.usage_limiter import RealtimeUsageLimiter
 from app.ai.realtime.voice_activity import RealtimeVADMonitor, is_empty_or_non_speech
-from app.ai.speech.language_mapper import APP_TO_TTS_BCP47, normalize_detected_language
+from app.ai.speech.language_mapper import APP_TO_TTS_BCP47
 from app.core.config import Settings
 from app.core.exceptions import AppAPIError, UnsupportedLanguageError
 
@@ -45,6 +46,11 @@ class RealtimeSession:
         usage_limiter: RealtimeUsageLimiter,
         initial_language: str = "en-IN",
         initial_voice_profile: str = "logistics_assistant",
+        conversation_session_id: str | None = None,
+        on_state_change: Callable[[str], None] | None = None,
+        on_audio_seconds: Callable[[float], None] | None = None,
+        max_session_seconds_override: int | None = None,
+        max_turns_override: int | None = None,
     ) -> None:
         self._session_id = session_id
         self._ws = websocket
@@ -53,13 +59,25 @@ class RealtimeSession:
         self._chat = chat_service
         self._pipeline = pipeline
         self._limiter = usage_limiter
+        self._on_state_change = on_state_change
+        self._on_audio_seconds = on_audio_seconds
+        self._max_session_seconds = (
+            max_session_seconds_override
+            if max_session_seconds_override is not None
+            else settings.REALTIME_MAX_SESSION_SECONDS
+        )
+        self._max_turns = (
+            max_turns_override if max_turns_override is not None else settings.REALTIME_MAX_TURNS
+        )
 
         self._selection_mode: LanguageMode = (
             "auto" if (initial_language or "").strip().lower() == "auto" else "manual"
         )
         self._language = self._normalize_lang(initial_language)
         self._voice_profile = initial_voice_profile.strip() or "logistics_assistant"
-        self._conversation_session_id = chat_service.memory_store.resolve_or_create_session(None)
+        self._conversation_session_id = chat_service.memory_store.resolve_or_create_session(
+            conversation_session_id
+        )
         chat_service.language_context.init_or_get(
             self._conversation_session_id,
             initial_language=self._language,
@@ -82,7 +100,7 @@ class RealtimeSession:
             silence_threshold_seconds=settings.VAD_SILENCE_THRESHOLD_SECONDS,
             max_turn_seconds=settings.REALTIME_MAX_TURN_SECONDS,
             idle_timeout_seconds=settings.REALTIME_IDLE_TIMEOUT_SECONDS,
-            max_session_seconds=settings.REALTIME_MAX_SESSION_SECONDS,
+            max_session_seconds=self._max_session_seconds,
         )
         self._turns = TurnManager()
         self._last_commit_trigger = "vad"
@@ -93,12 +111,19 @@ class RealtimeSession:
             return "en-IN"
         return APP_TO_TTS_BCP47.get(raw.strip().lower(), "en-IN")
 
+    def _notify_state(self, state: str) -> None:
+        if self._on_state_change is not None:
+            with contextlib.suppress(Exception):
+                self._on_state_change(state)
+
     async def emit_json(
         self,
         event_type: str,
         turn_id: str | None = None,
         data: dict[str, Any] | None = None,
     ) -> None:
+        if event_type == "session.state" and data and isinstance(data.get("state"), str):
+            self._notify_state(str(data["state"]))
         async with self._send_lock:
             self._seq += 1
             payload = build_server_event(
@@ -123,7 +148,7 @@ class RealtimeSession:
             self._turns.current_turn_id,
             {
                 "turns_used": self._turns.turns_completed,
-                "max_turns": self._settings.REALTIME_MAX_TURNS,
+                "max_turns": self._max_turns,
                 "audio_seconds_used": snap["daily_audio_seconds_used"],
                 "characters_used": snap["daily_characters_used"],
                 "session_elapsed_seconds": max(
@@ -143,9 +168,7 @@ class RealtimeSession:
     def _configure_stt_adapter(self) -> str | None:
         """Apply documented multilingual hints strictly to compatible realtime STT models."""
         primary_iso = (
-            BCP47_TO_ISO639_1.get(self._language)
-            if self._selection_mode == "manual"
-            else None
+            BCP47_TO_ISO639_1.get(self._language) if self._selection_mode == "manual" else None
         )
         multilang, sec_langs = resolve_stt_code_switch_params(
             stt_model=self._settings.REALTIME_STT_MODEL,
@@ -253,15 +276,14 @@ class RealtimeSession:
                     self._vad.reset_for_next_turn()
                     cleaned = evt.text.strip()
 
-                    if self._turns.turns_completed >= self._settings.REALTIME_MAX_TURNS:
+                    if self._turns.turns_completed >= self._max_turns:
                         await self.emit_json(
                             "error",
                             self._turns.current_turn_id,
                             {
                                 "code": "REALTIME_MAX_TURNS_EXCEEDED",
                                 "message": (
-                                    f"Reached maximum {self._settings.REALTIME_MAX_TURNS} "
-                                    "turns for this session."
+                                    f"Reached maximum {self._max_turns} turns for this session."
                                 ),
                                 "recoverable": False,
                             },
@@ -322,7 +344,8 @@ class RealtimeSession:
                                 "requested_language": decision.unsupported_requested_language,
                                 "active_language": self._language,
                                 "supported_languages": [
-                                    d.app_code for d in self._chat.language_registry.list_languages()
+                                    d.app_code
+                                    for d in self._chat.language_registry.list_languages()
                                 ],
                                 "reason": "requested_language_not_supported",
                             },
@@ -336,7 +359,8 @@ class RealtimeSession:
                                 "current_language": self._language,
                                 "reason": "low_confidence_detection",
                                 "suggested_languages": [
-                                    d.app_code for d in self._chat.language_registry.list_languages()
+                                    d.app_code
+                                    for d in self._chat.language_registry.list_languages()
                                 ],
                             },
                         )
@@ -672,8 +696,8 @@ class RealtimeSession:
                 "tts_output_format": self._settings.REALTIME_TTS_OUTPUT_FORMAT,
                 "stt_model": self._settings.REALTIME_STT_MODEL,
                 "tts_model": self._settings.REALTIME_TTS_MODEL,
-                "max_turns": self._settings.REALTIME_MAX_TURNS,
-                "max_session_seconds": self._settings.REALTIME_MAX_SESSION_SECONDS,
+                "max_turns": self._max_turns,
+                "max_session_seconds": self._max_session_seconds,
                 "max_turn_seconds": self._settings.REALTIME_MAX_TURN_SECONDS,
                 "silence_threshold_seconds": self._settings.VAD_SILENCE_THRESHOLD_SECONDS,
             },
@@ -703,6 +727,8 @@ class RealtimeSession:
                     try:
                         stats = self._audio.enqueue_frame(frame)
                         self._limiter.reserve_streamed_audio(stats.duration_seconds)
+                        if self._on_audio_seconds is not None:
+                            self._on_audio_seconds(stats.duration_seconds)
                         self._vad.on_user_audio_received()
                     except InvalidRealtimeAudioFrameError as exc:
                         await self.emit_json(

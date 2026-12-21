@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from app.ai.language.base import LanguageAvailabilityStatus, LanguageDefinition
-from app.ai.speech.language_mapper import TTS_MODEL_SPECS
+from app.ai.language.language_mapper import TTS_MODEL_SPECS
 from app.core.config import Settings
 
 STT_MODEL_LANGUAGES: dict[str, tuple[str, ...]] = {
@@ -138,10 +138,15 @@ class LanguageRegistry:
         if not eleven_ok or not voice_ok:
             return "text_only"
 
-        active_tts = self._settings.MULTILINGUAL_TTS_MODEL.strip() or self._settings.TTS_MODEL.strip()
-        if active_tts in TTS_MODEL_SPECS and app_code not in TTS_MODEL_SPECS[active_tts].supported_bcp47:
-            if not tts_models:
-                return "text_only"
+        active_tts = (
+            self._settings.MULTILINGUAL_TTS_MODEL.strip() or self._settings.TTS_MODEL.strip()
+        )
+        if (
+            active_tts in TTS_MODEL_SPECS
+            and app_code not in TTS_MODEL_SPECS[active_tts].supported_bcp47
+            and not tts_models
+        ):
+            return "text_only"
         return "ready_unverified"
 
     def _resolve_fallback_behavior(self, app_code: str, tts_models: tuple[str, ...]) -> str:
@@ -149,7 +154,10 @@ class LanguageRegistry:
         rt_tts = self._settings.REALTIME_TTS_MODEL.strip()
         multi_tts = self._settings.MULTILINGUAL_TTS_MODEL.strip()
 
-        if app_code not in TTS_MODEL_SPECS.get(rt_tts, TTS_MODEL_SPECS["eleven_v3"]).supported_bcp47:
+        if (
+            app_code
+            not in TTS_MODEL_SPECS.get(rt_tts, TTS_MODEL_SPECS["eleven_v3"]).supported_bcp47
+        ):
             return (
                 f"Streaming model '{rt_tts}' omits {app_code}; route via '{multi_tts}' "
                 "or fall back to text-only reply."

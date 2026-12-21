@@ -68,6 +68,20 @@ class InMemoryConversationStore:
             self._sessions[session_id] = _SessionBucket(last_accessed=now)
             return session_id
 
+    def ensure_session(self, server_session_id: str) -> str:
+        """Bind a server-minted session ID (such as a demo session) cleanly into memory store."""
+        now = time.monotonic()
+        with self._lock:
+            self._evict_expired(now)
+            if server_session_id in self._sessions:
+                self._sessions.move_to_end(server_session_id)
+                self._sessions[server_session_id].last_accessed = now
+                return server_session_id
+            while len(self._sessions) >= self._max_sessions:
+                self._sessions.popitem(last=False)
+            self._sessions[server_session_id] = _SessionBucket(last_accessed=now)
+            return server_session_id
+
     def get_history(self, session_id: str) -> list[MemoryTurn]:
         """Return a shallow copy of non-expired conversation turns for one session only."""
         now = time.monotonic()

@@ -55,6 +55,11 @@ export function LiveTranscript({
               <span className="rounded bg-surface/10 px-1.5 py-0.5 font-mono text-[9px] text-frost">
                 {entry.language}
               </span>
+              {entry.mixedLanguage ? (
+                <span className="rounded bg-coral/20 px-1.5 py-0.5 font-mono text-[9px] text-coral">
+                  Mixed
+                </span>
+              ) : null}
               {entry.interrupted ? (
                 <span className="rounded bg-coral/25 px-1.5 py-0.5 text-[9px] text-coral">
                   Interrupted
@@ -64,7 +69,9 @@ export function LiveTranscript({
             <span>{formatClock(entry.timestampIso)}</span>
           </div>
 
-          <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-frost">{entry.text}</p>
+          <p className="mt-1.5 whitespace-pre-wrap font-sans leading-relaxed text-frost">
+            {entry.text}
+          </p>
 
           {entry.ttsErrorCode ? (
             <span className="mt-2 inline-block rounded border border-coral/35 bg-coral/15 px-2 py-0.5 font-mono text-[10px] text-coral">

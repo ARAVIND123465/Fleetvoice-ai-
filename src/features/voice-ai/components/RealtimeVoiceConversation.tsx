@@ -13,6 +13,7 @@ import {
 import { useReducedMotion } from '@/hooks';
 import { cn } from '@/lib/utils';
 import { useRealtimeVoice } from '../hooks/useRealtimeVoice';
+import { AgentOperationalPanel } from './AgentOperationalPanel';
 import { AudioVisualizer } from './AudioVisualizer';
 import { ConnectionStatus } from './ConnectionStatus';
 import { InterruptButton } from './InterruptButton';
@@ -35,6 +36,13 @@ export function RealtimeVoiceConversation({
   const {
     state,
     language,
+    selectionMode,
+    detectedLanguage,
+    detectedProbability,
+    mixedLanguageDetected,
+    confirmationRequired,
+    unsupportedNotice,
+    languageCatalog,
     voiceProfile,
     availableVoices,
     realtimeStatus,
@@ -45,6 +53,7 @@ export function RealtimeVoiceConversation({
     entries,
     latencies,
     usage,
+    agentStatus,
     reconnectAttempts,
     maxReconnectAttempts,
     error,
@@ -59,6 +68,7 @@ export function RealtimeVoiceConversation({
     commitTurnManual,
     interruptAssistant,
     changeLanguage,
+    confirmDetectedLanguage,
     changeVoiceProfile,
     resetSession,
     endSession,
@@ -190,11 +200,20 @@ export function RealtimeVoiceConversation({
         <div className="space-y-4 lg:col-span-5">
           <LanguageSelector
             language={language}
+            selectionMode={selectionMode}
+            allowAutoDetect
+            detectedLanguage={detectedLanguage}
+            detectedProbability={detectedProbability}
+            mixedLanguageDetected={mixedLanguageDetected}
+            confirmationRequired={confirmationRequired}
+            unsupportedNotice={unsupportedNotice}
+            languageCatalog={languageCatalog}
             voiceProfile={voiceProfile}
             availableVoices={availableVoices}
             disabled={state === 'processing' || state === 'assistant_speaking'}
             onLanguageChange={changeLanguage}
             onVoiceProfileChange={changeVoiceProfile}
+            onConfirmDetectedLanguage={confirmDetectedLanguage}
           />
 
           <AudioVisualizer
@@ -337,6 +356,8 @@ export function RealtimeVoiceConversation({
               streamingAssistantText={streamingAssistantText}
             />
           </div>
+
+          <AgentOperationalPanel agent={agentStatus} />
         </div>
       </div>
     </section>

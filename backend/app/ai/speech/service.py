@@ -12,10 +12,6 @@ import anyio
 from fastapi import Request
 
 from app.ai.language.code_switching import analyze_code_switching, resolve_stt_code_switch_params
-from app.ai.language.language_mapper import (
-    APP_TO_ELEVENLABS_LANGUAGE,
-    normalize_to_app_bcp47,
-)
 from app.ai.llm.service import LogisticsChatService, build_chat_service
 from app.ai.speech.audio_response import validate_generated_audio
 from app.ai.speech.audio_validator import ValidatedAudioFile, validate_audio_bytes
@@ -23,8 +19,10 @@ from app.ai.speech.base import BaseSTTProvider, BaseTTSProvider
 from app.ai.speech.elevenlabs_stt import ElevenLabsSTTProvider
 from app.ai.speech.elevenlabs_tts import ElevenLabsTTSProvider
 from app.ai.speech.language_mapper import (
+    APP_TO_ELEVENLABS_LANGUAGE,
     map_bcp47_to_llm_language,
     normalize_detected_language,
+    normalize_to_app_bcp47,
     resolve_provider_language_code,
     resolve_tts_language_for_model,
 )
@@ -293,9 +291,7 @@ class SpeechToTextService:
             language_probability=result.language_probability,
             words=words,
             multilingual=MultilingualMetadata(
-                detected_language=(
-                    normalized_lang if normalized_lang != "unknown" else None
-                ),
+                detected_language=(normalized_lang if normalized_lang != "unknown" else None),
                 preferred_language=(
                     normalized_lang
                     if normalized_lang in ("en-IN", "ta-IN", "hi-IN", "kn-IN")
@@ -309,17 +305,12 @@ class SpeechToTextService:
                 language_source=(
                     "manual_selection"
                     if selected_mode == "manual"
-                    else (
-                        "stt_detected"
-                        if result.detected_language_code
-                        else "default_fallback"
-                    )
+                    else ("stt_detected" if result.detected_language_code else "default_fallback")
                 ),
                 language_mode=selected_mode,
                 language_switch_requested=False,
                 language_confirmation_required=(
-                    result.language_probability is not None
-                    and result.language_probability < 0.65
+                    result.language_probability is not None and result.language_probability < 0.65
                 ),
                 mixed_language_detected=code_switch_info.mixed_language_detected,
                 detected_language_probability=result.language_probability,
@@ -388,19 +379,18 @@ class SpeechToTextService:
         )
 
         is_auto_mode = language is None or language.strip().lower() in ("", "auto")
-        req_bcp47 = (
-            None
-            if is_auto_mode
-            else normalize_to_app_bcp47(language, allow_auto=True)
-        )
+        req_bcp47 = None if is_auto_mode else normalize_to_app_bcp47(language, allow_auto=True)
+        code_switch_info = analyze_code_switching(stt_res.transcript)
+        if (
+            stt_res.language != "unknown"
+            and stt_res.language not in ("en-IN", "ta-IN", "hi-IN", "kn-IN")
+            and code_switch_info.dominant_language not in ("ta-IN", "hi-IN", "kn-IN")
+        ):
+            map_bcp47_to_llm_language(stt_res.language)
         llm_language = (
             "auto"
             if is_auto_mode
-            else map_bcp47_to_llm_language(
-                req_bcp47
-                if req_bcp47 is not None
-                else stt_res.language
-            )
+            else map_bcp47_to_llm_language(req_bcp47 if req_bcp47 is not None else stt_res.language)
         )
         chat_payload = ChatRequest(
             message=stt_res.transcript,

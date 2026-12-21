@@ -3,7 +3,10 @@
 from fastapi import APIRouter, Depends, Request, status
 
 from app.ai.language.base import LanguageMode
-from app.ai.language.language_mapper import format_provider_codes_for_language, normalize_to_app_bcp47
+from app.ai.language.language_mapper import (
+    format_provider_codes_for_language,
+    normalize_to_app_bcp47,
+)
 from app.ai.language.language_registry import LanguageRegistry
 from app.ai.language.voice_router import VoiceRoutingService
 from app.ai.llm.service import LogisticsChatService, get_chat_service
@@ -142,7 +145,9 @@ def patch_session_language(
     voice_registry = (
         tts_service.voice_registry
         if tts_service is not None and hasattr(tts_service, "voice_registry")
-        else VoiceProfileRegistry(settings=settings, ttl_seconds=settings.TTS_VOICE_CACHE_TTL_SECONDS)
+        else VoiceProfileRegistry(
+            settings=settings, ttl_seconds=settings.TTS_VOICE_CACHE_TTL_SECONDS
+        )
     )
     voice_router = VoiceRoutingService(
         settings=settings,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, Mic, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   LANGUAGE_OPTIONS,
@@ -10,6 +10,7 @@ import {
 } from '@/data/liveCall';
 import { useInView, useReducedMotion } from '@/hooks';
 import { cn } from '@/lib/utils';
+import { usePublicVoiceDemoTrigger } from '@/components/common/usePublicVoiceDemoTrigger';
 import { Reveal } from '@/components/common/Reveal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Waveform } from './Waveform';
 
 export function LiveCall(): JSX.Element {
+  const { openDemo } = usePublicVoiceDemoTrigger();
   const { t, i18n } = useTranslation();
   const reducedMotion = useReducedMotion();
   const [sectionRef, isInView] = useInView<HTMLElement>({ threshold: 0.25 });
@@ -229,9 +231,19 @@ export function LiveCall(): JSX.Element {
                   );
                 })}
               </ul>
-              <p className="mt-4 text-xs text-navy-muted">
-                Simulated conversation and workflow updates for demonstration only.
-              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-navy/10 pt-3">
+                <p className="text-xs text-navy-muted">
+                  Simulated conversation and workflow updates for demonstration only.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openDemo('breakdown-salem')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-coral px-3 py-1.5 text-xs font-bold text-navy shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+                >
+                  <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Let&apos;s Talk Live</span>
+                </button>
+              </div>
             </div>
           </div>
         </Tabs>

@@ -570,6 +570,194 @@ class RealtimeBudgetExceededError(AppAPIError):
         )
 
 
+class PublicDemoDisabledError(AppAPIError):
+    """HTTP 403 error raised when public voice demo endpoints are disabled."""
+
+    def __init__(
+        self,
+        message: str = (
+            "Public Let's Talk voice demonstration is currently disabled in this environment."
+        ),
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="PUBLIC_DEMO_DISABLED",
+            message=message,
+        )
+
+
+class DemoUnauthorizedError(AppAPIError):
+    """HTTP 401 error raised on missing, tampered, or mismatched demo session tokens."""
+
+    def __init__(
+        self,
+        message: str = "Invalid, missing, or mismatched public demo session authorization.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="DEMO_UNAUTHORIZED",
+            message=message,
+        )
+
+
+class DemoSessionExpiredError(AppAPIError):
+    """HTTP 410 error raised when a public demo session lifetime or turn allowance has ended."""
+
+    def __init__(
+        self,
+        message: str = (
+            "This public voice demo session has expired. Start a new session to continue."
+        ),
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_410_GONE,
+            code="DEMO_SESSION_EXPIRED",
+            message=message,
+        )
+
+
+class DemoCapacityError(AppAPIError):
+    """HTTP 429 error raised when active public concurrent voice slots are full."""
+
+    def __init__(
+        self,
+        message: str = (
+            "A live public voice demo session is already active. Please retry shortly."
+        ),
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="DEMO_CONCURRENT_LIMIT",
+            message=message,
+        )
+
+
+class DemoRateLimitError(AppAPIError):
+    """HTTP 429 error raised when per-IP hourly or daily demo session caps are reached."""
+
+    def __init__(
+        self,
+        message: str = "Public voice demo session rate limit reached. Please try again later.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="DEMO_RATE_LIMIT_EXCEEDED",
+            message=message,
+        )
+
+
+class DemoBudgetExceededError(AppAPIError):
+    """HTTP 429 error raised when public demo daily audio, turn, or char budgets cap out."""
+
+    def __init__(
+        self,
+        message: str = "Public voice demo daily usage budget has been reached.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="DEMO_BUDGET_EXCEEDED",
+            message=message,
+        )
+
+
+class AgentDisabledError(AppAPIError):
+    """HTTP 403 error raised when LangGraph agent endpoints are called while disabled."""
+
+    def __init__(
+        self,
+        message: str = "LangGraph agent orchestration is disabled (set AGENT_ENGINE_ENABLED=true).",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="AGENT_DISABLED",
+            message=message,
+        )
+
+
+class AgentConcurrencyError(AppAPIError):
+    """HTTP 429 error raised when bounded concurrent agent executions cap out."""
+
+    def __init__(
+        self,
+        message: str = "Too many concurrent agent workflow runs. Please retry shortly.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="AGENT_CONCURRENCY_LIMIT",
+            message=message,
+        )
+
+
+class AgentTimeoutError(AppAPIError):
+    """HTTP 504 error raised when an agent graph execution exceeds AGENT_TIMEOUT_SECONDS."""
+
+    def __init__(
+        self,
+        message: str = "Agent workflow execution timed out before completing.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            code="AGENT_TIMEOUT",
+            message=message,
+        )
+
+
+class AgentRecursionError(AppAPIError):
+    """HTTP 422 error raised when a graph run reaches AGENT_MAX_GRAPH_STEPS safely."""
+
+    def __init__(
+        self,
+        message: str = "Agent workflow reached its step safety limit cleanly.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="AGENT_STEP_LIMIT_EXCEEDED",
+            message=message,
+        )
+
+
+class AgentUnauthorizedError(AppAPIError):
+    """HTTP 401/403 error raised when caller attempts to access another session's run or thread."""
+
+    def __init__(
+        self,
+        message: str = "You are not authorized to access this agent session or run.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="AGENT_SESSION_UNAUTHORIZED",
+            message=message,
+        )
+
+
+class AgentRunNotFoundError(AppAPIError):
+    """HTTP 404 error raised when an agent run or thread cannot be located in temporary store."""
+
+    def __init__(
+        self,
+        message: str = "Agent run was not found or expired from temporary memory.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="AGENT_RUN_NOT_FOUND",
+            message=message,
+        )
+
+
+class AgentExecutionError(AppAPIError):
+    """HTTP 502 error raised for internal agent orchestration failures."""
+
+    def __init__(
+        self,
+        message: str = "Agent orchestration encountered an error while processing your request.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            code="AGENT_EXECUTION_ERROR",
+            message=message,
+        )
+
+
 def _resolve_request_id(request: Request) -> str:
     req_id = getattr(request.state, "request_id", None)
     if isinstance(req_id, str) and req_id:

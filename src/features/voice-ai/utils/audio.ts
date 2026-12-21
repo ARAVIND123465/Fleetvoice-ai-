@@ -192,10 +192,55 @@ export function formatDuration(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function toGeminiLanguageLabel(code: string): 'English' | 'Tamil' | 'Hindi' | 'Kannada' {
-  const normalized = code.trim().toLowerCase() as Lowercase<VoiceLanguageCode>;
-  if (normalized === 'ta-in') return 'Tamil';
-  if (normalized === 'hi-in') return 'Hindi';
-  if (normalized === 'kn-in') return 'Kannada';
+export function toGeminiLanguageLabel(
+  code: string,
+): 'English' | 'Tamil' | 'Hindi' | 'Kannada' | 'auto' {
+  const normalized = code.trim().toLowerCase();
+  if (normalized === 'auto') return 'auto';
+  if (normalized === 'ta-in' || normalized === 'ta' || normalized === 'tam') return 'Tamil';
+  if (normalized === 'hi-in' || normalized === 'hi' || normalized === 'hin') return 'Hindi';
+  if (normalized === 'kn-in' || normalized === 'kn' || normalized === 'kan') return 'Kannada';
   return 'English';
+}
+
+export function normalizeToSelectableLanguage(code: string): VoiceLanguageCode {
+  const normalized = code.trim().toLowerCase();
+  if (
+    normalized === 'ta-in' ||
+    normalized === 'ta' ||
+    normalized === 'tam' ||
+    normalized === 'tamil'
+  ) {
+    return 'ta-IN';
+  }
+  if (
+    normalized === 'hi-in' ||
+    normalized === 'hi' ||
+    normalized === 'hin' ||
+    normalized === 'hindi'
+  ) {
+    return 'hi-IN';
+  }
+  if (
+    normalized === 'kn-in' ||
+    normalized === 'kn' ||
+    normalized === 'kan' ||
+    normalized === 'kannada'
+  ) {
+    return 'kn-IN';
+  }
+  return 'en-IN';
+}
+
+export function formatLanguageDisplayName(code: string): string {
+  const normalized = code.trim().toLowerCase();
+  if (normalized === 'auto') return 'Auto Detect';
+  if (normalized === 'en-in' || normalized === 'english' || normalized === 'en') return 'English';
+  if (normalized === 'ta-in' || normalized === 'tamil' || normalized === 'ta')
+    return 'Tamil (தமிழ்)';
+  if (normalized === 'hi-in' || normalized === 'hindi' || normalized === 'hi')
+    return 'Hindi (हिन्दी)';
+  if (normalized === 'kn-in' || normalized === 'kannada' || normalized === 'kn')
+    return 'Kannada (ಕನ್ನಡ)';
+  return code;
 }

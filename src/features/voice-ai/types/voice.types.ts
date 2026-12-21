@@ -1,4 +1,8 @@
+import type { MultilingualMetadataSnapshot } from './language.types';
+
 export type VoiceLanguageCode = 'en-IN' | 'ta-IN' | 'hi-IN' | 'kn-IN';
+
+export type VoiceSelectableLanguage = 'auto' | VoiceLanguageCode;
 
 export type GeminiChatLanguage = 'English' | 'Tamil' | 'Hindi' | 'Kannada';
 
@@ -88,6 +92,27 @@ export interface VoicePipelineLatencies {
   total_ms: number;
 }
 
+export interface AgentProposedActionSummary {
+  action_id: string;
+  action_type: string;
+  description: string;
+  required_permission: string;
+  requires_approval: boolean;
+  status: 'proposed' | 'awaiting_approval' | 'blocked';
+}
+
+export interface AgentOperationalMetadata {
+  run_id: string;
+  intent: string;
+  workflow: string;
+  workflow_status: string;
+  missing_information: string[];
+  sanitized_proposed_actions: AgentProposedActionSummary[];
+  approval_required: boolean;
+  approval_status: string;
+  safety_status: string;
+}
+
 export interface VoiceConverseApiResponse {
   session_id: string;
   transcript: string;
@@ -106,6 +131,8 @@ export interface VoiceConverseApiResponse {
   request_id: string;
   duration_seconds: number | null;
   language_probability: number | null;
+  multilingual?: MultilingualMetadataSnapshot | null;
+  agent?: AgentOperationalMetadata | null;
   disclaimer: string;
 }
 
@@ -115,6 +142,7 @@ export interface TextChatApiResponse {
   language: GeminiChatLanguage;
   model: string;
   latency_ms: number;
+  multilingual?: MultilingualMetadataSnapshot | null;
   disclaimer: string;
 }
 
@@ -124,6 +152,8 @@ export interface VoiceTranscriptEntry {
   text: string;
   timestampIso: string;
   language: string;
+  mixedLanguage?: boolean;
+  detectedProbability?: number | null;
   audioAvailable: boolean;
   audioBase64: string | null;
   audioMimeType: string | null;

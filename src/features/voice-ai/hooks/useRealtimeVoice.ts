@@ -6,6 +6,11 @@ import {
 } from '../services/realtimeVoiceClient';
 import { fetchVoiceProfiles, VoiceApiError } from '../services/voiceApi';
 import type {
+  LanguageSelectionMode,
+  LanguagesListApiResponse,
+  SelectableLanguageCode,
+} from '../types/language.types';
+import type {
   RealtimeConversationState,
   RealtimeLatencySnapshot,
   RealtimeStatusApiResponse,
@@ -13,8 +18,14 @@ import type {
   RealtimeUsageSnapshot,
   ServerRealtimeEvent,
 } from '../types/realtime.types';
-import type { VoiceErrorInfo, VoiceLanguageCode, VoiceProfileInfo } from '../types/voice.types';
+import type {
+  AgentOperationalMetadata,
+  VoiceErrorInfo,
+  VoiceLanguageCode,
+  VoiceProfileInfo,
+} from '../types/voice.types';
 import { useAudioWorklet } from './useAudioWorklet';
+import { useConversationLanguage } from './useConversationLanguage';
 import { useMicrophone } from './useMicrophone';
 import { useStreamingAudio } from './useStreamingAudio';
 
@@ -23,7 +34,15 @@ const MAX_TRANSCRIPT_ENTRIES = 40;
 
 export interface UseRealtimeVoiceReturn {
   state: RealtimeConversationState;
-  language: VoiceLanguageCode;
+  language: SelectableLanguageCode;
+  selectionMode: LanguageSelectionMode;
+  activeResponseLanguage: VoiceLanguageCode;
+  detectedLanguage: string | null;
+  detectedProbability: number | null;
+  mixedLanguageDetected: boolean;
+  confirmationRequired: boolean;
+  unsupportedNotice: string | null;
+  languageCatalog: LanguagesListApiResponse | null;
   voiceProfile: string;
   availableVoices: ReadonlyArray<VoiceProfileInfo>;
   realtimeStatus: RealtimeStatusApiResponse | null;
@@ -34,6 +53,7 @@ export interface UseRealtimeVoiceReturn {
   entries: ReadonlyArray<RealtimeTranscriptEntry>;
   latencies: RealtimeLatencySnapshot;
   usage: RealtimeUsageSnapshot;
+  agentStatus: AgentOperationalMetadata | null;
   reconnectAttempts: number;
   maxReconnectAttempts: number;
   error: VoiceErrorInfo | null;
@@ -47,7 +67,8 @@ export interface UseRealtimeVoiceReturn {
   toggleMute: () => void;
   commitTurnManual: () => void;
   interruptAssistant: () => void;
-  changeLanguage: (lang: VoiceLanguageCode) => void;
+  changeLanguage: (lang: SelectableLanguageCode) => void;
+  confirmDetectedLanguage: (lang: VoiceLanguageCode) => void;
   changeVoiceProfile: (profileId: string) => void;
   resetSession: () => void;
   endSession: () => void;
@@ -59,7 +80,21 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
   const apiBaseUrl = options?.apiBaseUrl;
 
   const [state, setState] = useState<RealtimeConversationState>('idle');
-  const [language, setLanguage] = useState<VoiceLanguageCode>('en-IN');
+  const langState = useConversationLanguage({
+    apiBaseUrl,
+    initialLanguage: 'en-IN',
+    autoLoadCatalog: false,
+  });
+  const {
+    selectedLanguage: language,
+    refreshLanguages,
+    selectLanguage,
+    applyDetectedEvent,
+    applyLanguageChangedEvent,
+    applyConfirmationRequired,
+    applyUnsupportedNotice,
+    resetLanguageState,
+  } = langState;
   const [voiceProfile, setVoiceProfile] = useState<string>('logistics_assistant');
   const [availableVoices, setAvailableVoices] = useState<VoiceProfileInfo[]>([]);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatusApiResponse | null>(null);
@@ -68,6 +103,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
   const [partialUserText, setPartialUserText] = useState<string>('');
   const [streamingAssistantText, setStreamingAssistantText] = useState<string>('');
   const [entries, setEntries] = useState<RealtimeTranscriptEntry[]>([]);
+  const [agentStatus, setAgentStatus] = useState<AgentOperationalMetadata | null>(null);
   const [reconnectAttempts, setReconnectAttempts] = useState<number>(0);
   const [error, setError] = useState<VoiceErrorInfo | null>(null);
 
@@ -97,6 +133,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
   stateRef.current = state;
 
   const cancelledTurnsRef = useRef<Set<string>>(new Set());
+  const currentTurnMixedRef = useRef<boolean>(false);
   const currentTurnCommittedPerfRef = useRef<number | null>(null);
   const manualCloseRef = useRef<boolean>(false);
 
@@ -157,10 +194,11 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
       ]);
       setRealtimeStatus(rt);
       setAvailableVoices(voices.voices);
+      await refreshLanguages();
     } catch {
       // Leave null when backend server offline
     }
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, refreshLanguages]);
 
   useEffect(() => {
     void refreshStatus();
@@ -180,6 +218,13 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
           setRealtimeSessionId(evt.session_id);
           setState('listening');
           setUsage((prev) => ({ ...prev, maxTurns: evt.max_turns }));
+          if (evt.language_mode) {
+            applyLanguageChangedEvent({
+              preferredLanguage: evt.language,
+              responseLanguage: evt.language,
+              mode: evt.language_mode,
+            });
+          }
           worklet.setPaused(false);
           break;
 
@@ -190,6 +235,34 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
           } else if (evt.state === 'listening' || evt.state === 'user_speaking') {
             worklet.setPaused(false);
           }
+          break;
+
+        case 'language.detected':
+          if (evt.is_final) {
+            currentTurnMixedRef.current = evt.mixed_language_detected;
+          }
+          applyDetectedEvent({
+            detectedLanguage: evt.detected_language,
+            confidence: evt.confidence,
+            mixedLanguageDetected: evt.mixed_language_detected,
+            probability: evt.language_probability,
+          });
+          break;
+
+        case 'language.changed':
+          applyLanguageChangedEvent({
+            preferredLanguage: evt.preferred_language,
+            responseLanguage: evt.response_language,
+            mode: evt.language_mode,
+          });
+          break;
+
+        case 'language.confirmation_required':
+          applyConfirmationRequired(evt.detected_language);
+          break;
+
+        case 'language.unsupported':
+          applyUnsupportedNotice(evt.requested_language, evt.reason);
           break;
 
         case 'transcript.partial':
@@ -213,6 +286,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
             language: evt.language,
             isFinal: true,
             interrupted: false,
+            mixedLanguage: currentTurnMixedRef.current,
             timestampIso: new Date(evt.timestamp_ms).toISOString(),
           });
           break;
@@ -223,6 +297,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
 
         case 'assistant.text.final':
           setStreamingAssistantText('');
+          setAgentStatus(evt.agent ?? null);
           setLatencies((prev) => ({
             ...prev,
             llmFirstTokenMs: evt.llm_first_token_ms,
@@ -322,7 +397,16 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
           break;
       }
     },
-    [appendEntry, language, streamingAudio, worklet],
+    [
+      appendEntry,
+      applyConfirmationRequired,
+      applyDetectedEvent,
+      applyLanguageChangedEvent,
+      applyUnsupportedNotice,
+      language,
+      streamingAudio,
+      worklet,
+    ],
   );
 
   const openRealtimeConnection = useCallback(async (): Promise<void> => {
@@ -466,10 +550,28 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     worklet.setPaused(false);
   }, [streamingAudio, worklet]);
 
-  const changeLanguage = useCallback((lang: VoiceLanguageCode): void => {
-    setLanguage(lang);
-    clientRef.current?.sendJson({ type: 'session.configure', language: lang });
-  }, []);
+  const changeLanguage = useCallback(
+    (lang: SelectableLanguageCode): void => {
+      void selectLanguage(lang);
+      if (lang === 'auto') {
+        clientRef.current?.sendJson({
+          type: 'language.auto_detect',
+          enabled: true,
+        });
+      } else {
+        clientRef.current?.sendJson({ type: 'language.select', language: lang });
+      }
+      clientRef.current?.sendJson({ type: 'session.configure', language: lang });
+    },
+    [selectLanguage],
+  );
+
+  const confirmDetectedLanguage = useCallback(
+    (lang: VoiceLanguageCode): void => {
+      changeLanguage(lang);
+    },
+    [changeLanguage],
+  );
 
   const changeVoiceProfile = useCallback((profileId: string): void => {
     setVoiceProfile(profileId);
@@ -481,10 +583,12 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     setPartialUserText('');
     setStreamingAssistantText('');
     setEntries([]);
+    setAgentStatus(null);
     setError(null);
+    resetLanguageState();
     cancelledTurnsRef.current.clear();
     clientRef.current?.sendJson({ type: 'session.reset' });
-  }, [streamingAudio]);
+  }, [resetLanguageState, streamingAudio]);
 
   const endSession = useCallback((): void => {
     manualCloseRef.current = true;
@@ -517,6 +621,14 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
   return {
     state,
     language,
+    selectionMode: langState.selectionMode,
+    activeResponseLanguage: langState.activeResponseLanguage,
+    detectedLanguage: langState.detectedLanguage,
+    detectedProbability: langState.detectedProbability,
+    mixedLanguageDetected: langState.mixedLanguageDetected,
+    confirmationRequired: langState.confirmationRequired,
+    unsupportedNotice: langState.unsupportedNotice,
+    languageCatalog: langState.languageCatalog,
     voiceProfile,
     availableVoices,
     realtimeStatus,
@@ -527,6 +639,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     entries,
     latencies,
     usage,
+    agentStatus,
     reconnectAttempts,
     maxReconnectAttempts: MAX_RECONNECT_ATTEMPTS,
     error: error ?? mic.error,
@@ -541,6 +654,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     commitTurnManual,
     interruptAssistant,
     changeLanguage,
+    confirmDetectedLanguage,
     changeVoiceProfile,
     resetSession,
     endSession,

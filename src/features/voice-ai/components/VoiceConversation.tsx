@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { RefreshCw, Send, ShieldAlert } from 'lucide-react';
 import { useReducedMotion } from '@/hooks';
 import { useVoiceConversation } from '../hooks/useVoiceConversation';
+import { AgentOperationalPanel } from './AgentOperationalPanel';
 import { AudioVisualizer } from './AudioVisualizer';
 import { ConversationTranscript } from './ConversationTranscript';
 import { LanguageSelector } from './LanguageSelector';
@@ -22,6 +23,13 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
   const {
     conversationState,
     language,
+    selectionMode,
+    detectedLanguage,
+    detectedProbability,
+    mixedLanguageDetected,
+    confirmationRequired,
+    unsupportedNotice,
+    languageCatalog,
     voiceProfile,
     availableVoices,
     backendHealth,
@@ -30,11 +38,13 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
     maxTurns,
     messages,
     lastLatencies,
+    agentStatus,
     error,
     mic,
     recorder,
     playback,
     setLanguage,
+    confirmDetectedLanguage,
     setVoiceProfile,
     refreshBackendStatus,
     startConversation,
@@ -155,11 +165,20 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
         <div className="space-y-4 lg:col-span-5">
           <LanguageSelector
             language={language}
+            selectionMode={selectionMode}
+            allowAutoDetect
+            detectedLanguage={detectedLanguage}
+            detectedProbability={detectedProbability}
+            mixedLanguageDetected={mixedLanguageDetected}
+            confirmationRequired={confirmationRequired}
+            unsupportedNotice={unsupportedNotice}
+            languageCatalog={languageCatalog}
             voiceProfile={voiceProfile}
             availableVoices={availableVoices}
             disabled={isBusy || conversationState === 'recording'}
             onLanguageChange={setLanguage}
             onVoiceProfileChange={setVoiceProfile}
+            onConfirmDetectedLanguage={confirmDetectedLanguage}
           />
 
           <AudioVisualizer
@@ -235,6 +254,8 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
               onRetryEntryAudio={(id) => void retryAudioForMessage(id)}
             />
           </div>
+
+          <AgentOperationalPanel agent={agentStatus} />
 
           {/* Text Chat Fallback when mic unavailable or format unsupported */}
           <form onSubmit={(e) => void handleTextSubmit(e)} className="flex gap-2">

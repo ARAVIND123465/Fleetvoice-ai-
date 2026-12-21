@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useReducedMotion } from '@/hooks';
 import { PageLoader } from '@/components/common/PageLoader';
 import { PlaceholderDialog, type PlaceholderPageInfo } from '@/components/common/PlaceholderDialog';
+import { PublicVoiceDemoProvider } from '@/components/common/PublicVoiceDemoContext';
 import { Footer } from '@/components/Footer';
 import { NavBar } from '@/components/NavBar';
 
@@ -51,7 +52,7 @@ export function PublicLayout(): JSX.Element {
   }, [pathname, hash, reducedMotion]);
 
   return (
-    <>
+    <PublicVoiceDemoProvider>
       <div
         aria-hidden="true"
         style={{ width: `${scrollProgress}%` }}
@@ -81,6 +82,6 @@ export function PublicLayout(): JSX.Element {
           if (!open) setPlaceholderItem(null);
         }}
       />
-    </>
+    </PublicVoiceDemoProvider>
   );
 }

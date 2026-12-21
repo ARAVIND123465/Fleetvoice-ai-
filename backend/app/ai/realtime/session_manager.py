@@ -1,9 +1,12 @@
 """Manager coordinating active realtime WebSocket sessions & dependency factories."""
 
 import logging
+from collections.abc import Callable
+from typing import Literal
 
 from fastapi import Request, WebSocket
 
+from app.ai.agents.service import AgentOrchestrationService
 from app.ai.llm.service import LogisticsChatService, build_chat_service
 from app.ai.realtime.connection_manager import RealtimeConnectionManager
 from app.ai.realtime.conversation_pipeline import RealtimeConversationPipeline
@@ -36,12 +39,16 @@ class RealtimeSessionManager:
         stt_client_factory=None,
         streaming_tts_client: BaseStreamingTTSClient | None = None,
         batch_tts_client: BaseTTSProvider | None = None,
+        agent_service: AgentOrchestrationService | None = None,
+        agent_scope: Literal["internal", "public_demo"] = "internal",
     ) -> None:
         self._settings = settings
         self._chat_service = chat_service
         self._voice_registry = voice_registry
         self._usage_limiter = usage_limiter
         self._connections = connection_manager
+        self._agent_service = agent_service
+        self._agent_scope = agent_scope
         self._stt_factory = stt_client_factory or self._default_stt_factory
         self._streaming_tts = streaming_tts_client or ElevenLabsStreamingTTSClient(
             api_key=settings.ELEVENLABS_API_KEY,
@@ -80,6 +87,12 @@ class RealtimeSessionManager:
         session_id: str,
         initial_language: str = "en-IN",
         initial_voice_profile: str = "logistics_assistant",
+        conversation_session_id: str | None = None,
+        on_turn_recorded: Callable[[int, int, int], None] | None = None,
+        on_state_change: Callable[[str], None] | None = None,
+        on_audio_seconds: Callable[[float], None] | None = None,
+        max_session_seconds_override: int | None = None,
+        max_turns_override: int | None = None,
     ) -> None:
         """Acquire concurrency slot, run session loop, and guarantee complete teardown."""
         self._usage_limiter.acquire_session_slot(session_id)
@@ -92,6 +105,9 @@ class RealtimeSessionManager:
             voice_registry=self._voice_registry,
             usage_limiter=self._usage_limiter,
             batch_tts=self._batch_tts,
+            agent_service=self._agent_service,
+            agent_scope=self._agent_scope,
+            on_turn_recorded=on_turn_recorded,
         )
         session = RealtimeSession(
             session_id=session_id,
@@ -103,6 +119,11 @@ class RealtimeSessionManager:
             usage_limiter=self._usage_limiter,
             initial_language=initial_language,
             initial_voice_profile=initial_voice_profile,
+            conversation_session_id=conversation_session_id,
+            on_state_change=on_state_change,
+            on_audio_seconds=on_audio_seconds,
+            max_session_seconds_override=max_session_seconds_override,
+            max_turns_override=max_turns_override,
         )
         try:
             await session.run()
@@ -118,6 +139,8 @@ def build_realtime_session_manager(
     stt_client_factory=None,
     streaming_tts_client: BaseStreamingTTSClient | None = None,
     batch_tts_client: BaseTTSProvider | None = None,
+    agent_service: AgentOrchestrationService | None = None,
+    agent_scope: Literal["internal", "public_demo"] = "internal",
 ) -> RealtimeSessionManager:
     """Construct app-scoped RealtimeSessionManager cleanly from Settings."""
     cfg = settings or get_settings()
@@ -140,6 +163,8 @@ def build_realtime_session_manager(
         stt_client_factory=stt_client_factory,
         streaming_tts_client=streaming_tts_client,
         batch_tts_client=batch_tts_client,
+        agent_service=agent_service,
+        agent_scope=agent_scope,
     )
 
 
@@ -150,9 +175,11 @@ def get_realtime_session_manager(request: Request) -> RealtimeSessionManager:
         return mgr
     app_settings = getattr(request.app.state, "settings", None)
     chat_svc = getattr(request.app.state, "chat_service", None)
+    agent_svc = getattr(request.app.state, "agent_service", None)
     created = build_realtime_session_manager(
         app_settings if isinstance(app_settings, Settings) else None,
         chat_service=chat_svc if isinstance(chat_svc, LogisticsChatService) else None,
+        agent_service=agent_svc if isinstance(agent_svc, AgentOrchestrationService) else None,
     )
     request.app.state.realtime_manager = created
     return created

@@ -1,12 +1,12 @@
 """Multilingual logistics system prompt extensions preserving voice & safety rules."""
 
+from app.ai.language.language_mapper import BCP47_TO_GEMINI_LANGUAGE
 from app.ai.language.logistics_glossary import (
     build_glossary_prompt_hint,
     extract_logistics_identifiers,
     find_uncertain_identifiers,
 )
 from app.ai.prompts.logistics_prompt import build_logistics_system_prompt
-from app.ai.speech.language_mapper import BCP47_TO_GEMINI_LANGUAGE
 
 
 def build_multilingual_logistics_prompt(
@@ -22,9 +22,7 @@ def build_multilingual_logistics_prompt(
     gemini_lang = BCP47_TO_GEMINI_LANGUAGE.get(response_language_bcp47, "English")
     base_prompt = build_logistics_system_prompt(gemini_lang)
     glossary_hint = build_glossary_prompt_hint(
-        response_language_bcp47
-        if response_language_bcp47 in BCP47_TO_GEMINI_LANGUAGE
-        else "en-IN"
+        response_language_bcp47 if response_language_bcp47 in BCP47_TO_GEMINI_LANGUAGE else "en-IN"
     )
 
     sections: list[str] = [
@@ -33,8 +31,11 @@ def build_multilingual_logistics_prompt(
         glossary_hint,
         "",
         "Multilingual conversation instructions:",
-        f"- Deliver your entire spoken reply naturally in {gemini_lang} using natural native script.",
-        "- Understand Tamil, Hindi, Kannada, English, and mixed regional-English utterances seamlessly.",
+        (
+            f"- Deliver your entire spoken reply naturally in {gemini_lang} "
+            "using natural native script."
+        ),
+        "- Understand Tamil, Hindi, Kannada, English, and mixed regional-English utterances.",
         "- Never translate vehicle plates or shipment/incident IDs.",
     ]
 
@@ -75,6 +76,6 @@ def build_multilingual_logistics_prompt(
         )
 
     sections.append(
-        "- Reply strictly with natural spoken sentences (no JSON wrappers, keys, or diagnostic tags)."
+        "- Reply strictly with spoken sentences (no JSON wrappers, keys, or diagnostic tags)."
     )
     return "\n".join(sections)

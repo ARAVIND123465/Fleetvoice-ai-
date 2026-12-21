@@ -11,6 +11,7 @@ export interface FrontendRuntimeConfig {
   readonly publicSiteUrl: string;
   readonly liveVoiceLabEnabled: boolean;
   readonly realtimeVoiceEnabled: boolean;
+  readonly publicVoiceDemoEnabled: boolean;
   readonly voiceMaxTurns: number;
 }
 
@@ -24,5 +25,7 @@ export const FRONTEND_ENV: FrontendRuntimeConfig = Object.freeze({
   publicSiteUrl: import.meta.env.VITE_PUBLIC_SITE_URL || 'https://fleetvoice.example.com',
   liveVoiceLabEnabled: import.meta.env.DEV || import.meta.env.VITE_ENABLE_LIVE_VOICE_LAB === 'true',
   realtimeVoiceEnabled: import.meta.env.VITE_ENABLE_REALTIME_VOICE === 'true',
+  publicVoiceDemoEnabled:
+    import.meta.env.DEV || import.meta.env.VITE_ENABLE_PUBLIC_VOICE_DEMO === 'true',
   voiceMaxTurns: Number.isFinite(parsedMaxTurns) && parsedMaxTurns > 0 ? parsedMaxTurns : 20,
 });

@@ -159,7 +159,11 @@ class LanguageDetector:
         normalized_provider = self._normalize_provider_code(provider_language_code, supported)
 
         # If ElevenLabs returned an explicit language NOT supported by FleetVoice AI (e.g. 'fra')
-        if provider_language_code and provider_language_code.strip() and normalized_provider is None:
+        if (
+            provider_language_code
+            and provider_language_code.strip()
+            and normalized_provider is None
+        ):
             if script_info.dominant_language and script_info.dominant_language in supported:
                 return LanguageDetectionResult(
                     detected_language=script_info.dominant_language,

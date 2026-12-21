@@ -84,9 +84,10 @@ export class RealtimeWebSocketClient {
   }
 
   connect(params: {
-    tokenInfo: RealtimeTokenApiResponse;
+    tokenInfo: Pick<RealtimeTokenApiResponse, 'token' | 'websocket_path'>;
     language: string;
     voiceProfile: string;
+    sessionId?: string;
     baseUrl?: string;
   }): void {
     this.close();
@@ -98,6 +99,9 @@ export class RealtimeWebSocketClient {
       language: params.language,
       voice_profile: params.voiceProfile,
     });
+    if (params.sessionId) {
+      qs.set('session_id', params.sessionId);
+    }
     const url = `${wsBase}${params.tokenInfo.websocket_path}?${qs.toString()}`;
     const startMs = performance.now();
 

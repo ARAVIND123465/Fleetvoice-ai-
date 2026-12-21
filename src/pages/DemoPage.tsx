@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Pause, Play, RotateCcw, ShieldAlert, Square } from 'lucide-react';
+import { CheckCircle2, Mic, Pause, Play, RotateCcw, ShieldAlert, Square } from 'lucide-react';
 import { DEMO_SCENARIOS, type DemoScenarioId } from '@/data/demo';
 import { LANGUAGE_OPTIONS, type LanguageCode } from '@/data/liveCall';
 import { useDocumentTitle, useReducedMotion } from '@/hooks';
 import { cn } from '@/lib/utils';
 import { PageHero } from '@/components/common/PageHero';
+import { usePublicVoiceDemoTrigger } from '@/components/common/usePublicVoiceDemoTrigger';
 import { Waveform } from '@/components/LiveCall/Waveform';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function DemoPage(): JSX.Element {
   useDocumentTitle('Interactive Product Demo');
+  const { openDemo } = usePublicVoiceDemoTrigger();
   const reducedMotion = useReducedMotion();
 
   const [scenarioId, setScenarioId] = useState<DemoScenarioId>('breakdown');
@@ -108,6 +110,26 @@ export default function DemoPage(): JSX.Element {
 
       <section className="section-shell bg-grad-call animate-grad-shift text-navy">
         <div className="mx-auto max-w-[1100px] px-5">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-navy/15 bg-surface/90 p-4 shadow-sm">
+            <div>
+              <p className="text-sm font-semibold text-navy">
+                Prefer speaking directly with FleetVoice AI?
+              </p>
+              <p className="text-xs text-navy-muted">
+                Open the interactive voice assistant in English, Tamil, Hindi or Kannada — no
+                sign-up needed.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openDemo()}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-coral px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-navy shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+            >
+              <Mic className="h-4 w-4" aria-hidden="true" />
+              <span>Let&apos;s Talk Live</span>
+            </button>
+          </div>
+
           {/* Scenario selector */}
           <div className="mb-5">
             <span className="mb-2 block text-xs font-bold uppercase tracking-[0.1em] text-navy-onBlue">

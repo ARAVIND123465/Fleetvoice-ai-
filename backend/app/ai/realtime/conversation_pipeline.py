@@ -4,14 +4,14 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
+from app.ai.agents.service import AgentOrchestrationService
 from app.ai.language.base import LanguageSource
 from app.ai.language.response_validator import sanitize_spoken_reply_text
 from app.ai.language.voice_router import VoiceRoutingService
 from app.ai.llm.base import LLMMessage, LLMUsageMetrics
 from app.ai.llm.service import LogisticsChatService
-from app.ai.prompts.multilingual_prompt import build_multilingual_logistics_prompt
 from app.ai.realtime.events import pack_audio_frame
 from app.ai.realtime.streaming_tts import BaseStreamingTTSClient
 from app.ai.realtime.turn_manager import TurnManager
@@ -26,6 +26,7 @@ from app.ai.speech.text_normalizer import normalize_text_for_speech
 from app.ai.speech.voice_registry import VoiceProfileRegistry
 from app.core.config import Settings
 from app.core.exceptions import AppAPIError
+from app.schemas.agent import AgentRunRequest, AgentSanitizedVoiceMetadata
 
 logger = logging.getLogger("fleetvoice.api.realtime.pipeline")
 
@@ -45,6 +46,9 @@ class RealtimeConversationPipeline:
         voice_registry: VoiceProfileRegistry,
         usage_limiter: RealtimeUsageLimiter,
         batch_tts: BaseTTSProvider | None = None,
+        agent_service: AgentOrchestrationService | None = None,
+        agent_scope: Literal["internal", "public_demo"] = "internal",
+        on_turn_recorded: Callable[[int, int, int], None] | None = None,
     ) -> None:
         self._settings = settings
         self._chat_service = chat_service
@@ -52,6 +56,9 @@ class RealtimeConversationPipeline:
         self._batch_tts = batch_tts
         self._voices = voice_registry
         self._limiter = usage_limiter
+        self._agent_service = agent_service
+        self._agent_scope = agent_scope
+        self._on_turn_recorded = on_turn_recorded
 
     async def execute_turn(
         self,
@@ -83,7 +90,7 @@ class RealtimeConversationPipeline:
             LLMMessage(role="model" if t.role == "model" else "user", content=t.content)
             for t in turns
         ]
-        system_prompt = build_multilingual_logistics_prompt(
+        system_prompt = self._chat_service.prompt_builder(
             response_language_bcp47=language_bcp47,
             mixed_language_detected=mixed_language_detected,
             language_switch_requested=language_switch_requested,
@@ -98,44 +105,92 @@ class RealtimeConversationPipeline:
         usage_metrics: LLMUsageMetrics | None = None
         max_chars = self._settings.TTS_MAX_TEXT_LENGTH
         was_cancelled = False
+        agent_payload: dict[str, Any] | None = None
+        already_persisted_by_agent = False
 
         try:
-            async for chunk in provider.stream_reply(
-                system_instruction=system_prompt,
-                user_message=transcript,
-                history=history,
-            ):
+            if self._settings.AGENT_ENGINE_ENABLED and self._agent_service is not None:
+                req_mode = "auto" if language_source == "stt_auto_detected" else "manual"
+                agent_res, raw_agent_usage = await self._agent_service.run_agent(
+                    AgentRunRequest(
+                        message=transcript,
+                        session_id=conversation_session_id,
+                        language=language_bcp47,
+                        language_mode=req_mode,
+                    ),
+                    client_key=conversation_session_id,
+                    scope=self._agent_scope,
+                    trusted_session_id=conversation_session_id,
+                    stt_detected_language=language_bcp47,
+                    explicit_selection_mode=req_mode,
+                    bypass_enabled_gate=False,
+                    raise_on_provider_error=True,
+                )
                 if not turn_manager.is_generation_current(turn_id, audio_stream_id):
                     was_cancelled = True
                     return
 
-                if chunk.text_delta:
-                    if first_token_ms is None:
-                        first_token_ms = max(1, round((time.perf_counter() - llm_start) * 1000))
-                    # Bound maximum streamed response length safely for voice synthesis
-                    current_len = sum(len(p) for p in full_reply_parts)
-                    if current_len < max_chars:
-                        slice_delta = chunk.text_delta[: max_chars - current_len]
-                        full_reply_parts.append(slice_delta)
-                        await emit_json("assistant.text.delta", turn_id, {"delta": slice_delta})
+                spoken_reply = agent_res.response[:max_chars]
+                llm_total_ms = agent_res.latency_ms
+                first_token_ms = llm_total_ms
+                full_reply_parts.append(spoken_reply)
+                already_persisted_by_agent = True
+                if raw_agent_usage:
+                    usage_metrics = LLMUsageMetrics(
+                        prompt_tokens=raw_agent_usage.get("prompt_tokens"),
+                        candidates_tokens=raw_agent_usage.get("candidates_tokens"),
+                        total_tokens=raw_agent_usage.get("total_tokens"),
+                    )
+                if self._agent_scope == "internal":
+                    agent_payload = AgentSanitizedVoiceMetadata(
+                        run_id=agent_res.run_id,
+                        intent=agent_res.intent,
+                        workflow=agent_res.workflow,
+                        workflow_status=agent_res.workflow_status,
+                        missing_information=agent_res.missing_information,
+                        sanitized_proposed_actions=agent_res.sanitized_proposed_actions,
+                        approval_required=agent_res.approval_required,
+                        approval_status=agent_res.approval_status,
+                        safety_status=agent_res.safety_status,
+                    ).model_dump()
+                await emit_json("assistant.text.delta", turn_id, {"delta": spoken_reply})
+            else:
+                async for chunk in provider.stream_reply(
+                    system_instruction=system_prompt,
+                    user_message=transcript,
+                    history=history,
+                ):
+                    if not turn_manager.is_generation_current(turn_id, audio_stream_id):
+                        was_cancelled = True
+                        return
 
-                if chunk.usage is not None:
-                    usage_metrics = chunk.usage
+                    if chunk.text_delta:
+                        if first_token_ms is None:
+                            first_token_ms = max(1, round((time.perf_counter() - llm_start) * 1000))
+                        # Bound maximum streamed response length safely for voice synthesis
+                        current_len = sum(len(p) for p in full_reply_parts)
+                        if current_len < max_chars:
+                            slice_delta = chunk.text_delta[: max_chars - current_len]
+                            full_reply_parts.append(slice_delta)
+                            await emit_json("assistant.text.delta", turn_id, {"delta": slice_delta})
 
-            llm_total_ms = max(1, round((time.perf_counter() - llm_start) * 1000))
-            full_reply = "".join(full_reply_parts).strip()
-            supported_codes = {defn.app_code for defn in lang_registry.list_languages()}
-            validated_decision = sanitize_spoken_reply_text(
-                full_reply,
-                expected_response_language=language_bcp47,
-                preferred_language=language_bcp47,
-                detected_language=language_bcp47,
-                language_source=language_source,
-                language_switch_requested=language_switch_requested,
-                mixed_language_detected=mixed_language_detected,
-                supported_codes=supported_codes,
-            )
-            spoken_reply = validated_decision.response_text
+                    if chunk.usage is not None:
+                        usage_metrics = chunk.usage
+
+                llm_total_ms = max(1, round((time.perf_counter() - llm_start) * 1000))
+                full_reply = "".join(full_reply_parts).strip()
+                supported_codes = {defn.app_code for defn in lang_registry.list_languages()}
+                validated_decision = sanitize_spoken_reply_text(
+                    full_reply,
+                    expected_response_language=language_bcp47,
+                    preferred_language=language_bcp47,
+                    detected_language=language_bcp47,
+                    language_source=language_source,
+                    language_switch_requested=language_switch_requested,
+                    mixed_language_detected=mixed_language_detected,
+                    supported_codes=supported_codes,
+                )
+                spoken_reply = validated_decision.response_text
 
             await emit_json(
                 "assistant.text.final",
@@ -146,6 +201,7 @@ class RealtimeConversationPipeline:
                     "cancelled": False,
                     "llm_first_token_ms": first_token_ms or llm_total_ms,
                     "llm_total_ms": llm_total_ms,
+                    "agent": agent_payload,
                     "usage": (
                         {
                             "prompt_tokens": usage_metrics.prompt_tokens,
@@ -176,9 +232,7 @@ class RealtimeConversationPipeline:
                 and self._batch_tts is not None
             )
             audio_output_format = (
-                self._settings.TTS_OUTPUT_FORMAT
-                if use_batch_fallback
-                else route.output_format
+                self._settings.TTS_OUTPUT_FORMAT if use_batch_fallback else route.output_format
             )
 
             # Transition cleanly to assistant_speaking before starting audio
@@ -202,6 +256,7 @@ class RealtimeConversationPipeline:
             tts_first_byte_ms: int | None = None
             chunk_count = 0
             byte_count = 0
+            tts_chars_used = 0
 
             try:
                 speech_text = normalize_text_for_speech(spoken_reply, max_length=max_chars)
@@ -215,6 +270,7 @@ class RealtimeConversationPipeline:
                     model_id=route.model_id,
                 )
                 self._limiter.reserve_tts_characters(len(speech_text))
+                tts_chars_used = len(speech_text)
 
                 if use_batch_fallback and self._batch_tts is not None:
                     batch_res = await self._batch_tts.synthesize(
@@ -273,8 +329,15 @@ class RealtimeConversationPipeline:
                         "cancelled": False,
                     },
                 )
-                memory.append_turn(conversation_session_id, transcript, spoken_reply)
+                if not already_persisted_by_agent:
+                    memory.append_turn(conversation_session_id, transcript, spoken_reply)
                 turn_manager.mark_turn_committed_text(transcript)
+                if self._on_turn_recorded is not None:
+                    self._on_turn_recorded(
+                        usage_metrics.prompt_tokens or 0 if usage_metrics else 0,
+                        usage_metrics.candidates_tokens or 0 if usage_metrics else 0,
+                        tts_chars_used,
+                    )
 
             except asyncio.CancelledError:
                 was_cancelled = True
@@ -286,11 +349,24 @@ class RealtimeConversationPipeline:
                         transcript,
                         f"{partial_spoken} [interrupted before full audio playback]",
                     )
+                if self._on_turn_recorded is not None:
+                    self._on_turn_recorded(
+                        usage_metrics.prompt_tokens or 0 if usage_metrics else 0,
+                        usage_metrics.candidates_tokens or 0 if usage_metrics else 0,
+                        tts_chars_used,
+                    )
                 raise
             except AppAPIError as tts_exc:
                 # Partial TTS failure: keep text response in memory & tell client cleanly
-                memory.append_turn(conversation_session_id, transcript, spoken_reply)
+                if not already_persisted_by_agent:
+                    memory.append_turn(conversation_session_id, transcript, spoken_reply)
                 turn_manager.mark_turn_committed_text(transcript)
+                if self._on_turn_recorded is not None:
+                    self._on_turn_recorded(
+                        usage_metrics.prompt_tokens or 0 if usage_metrics else 0,
+                        usage_metrics.candidates_tokens or 0 if usage_metrics else 0,
+                        tts_chars_used,
+                    )
                 await emit_json(
                     "audio.end",
                     turn_id,

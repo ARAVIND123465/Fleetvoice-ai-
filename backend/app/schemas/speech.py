@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, Field
 
+from app.schemas.agent import AgentSanitizedVoiceMetadata
 from app.schemas.language import MultilingualMetadata
 
 
@@ -45,6 +46,7 @@ class SpeechChatResponse(BaseModel):
     duration_seconds: float | None = None
     language_probability: float | None = None
     multilingual: MultilingualMetadata | None = None
+    agent: AgentSanitizedVoiceMetadata | None = None
     disclaimer: str = (
         "Operational guidance only — no real fleet dispatch or database mutation was executed."
     )
@@ -108,6 +110,7 @@ class VoiceConversationResponse(BaseModel):
     duration_seconds: float | None = None
     language_probability: float | None = None
     multilingual: MultilingualMetadata | None = None
+    agent: AgentSanitizedVoiceMetadata | None = None
     disclaimer: str = (
         "Operational guidance only — no real fleet dispatch or database mutation was executed. "
         "Audio is returned bounded in memory (~33% Base64 size overhead) and is not persisted."

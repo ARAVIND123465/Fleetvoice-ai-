@@ -124,12 +124,42 @@ class Settings(BaseSettings):
 
     # Multilingual Voice Intelligence & Language Detection settings
     DEFAULT_LANGUAGE: str = "en-IN"
-    SUPPORTED_LANGUAGES: list[str] = Field(default_factory=lambda: ["en-IN", "ta-IN", "hi-IN", "kn-IN"])
+    SUPPORTED_LANGUAGES: list[str] = Field(
+        default_factory=lambda: ["en-IN", "ta-IN", "hi-IN", "kn-IN"]
+    )
     AUTO_LANGUAGE_DETECTION: bool = True
     CODE_SWITCHING_ENABLED: bool = True
     LANGUAGE_SWITCH_CONFIRMATION: bool = True
     REALTIME_MULTILINGUAL_MODE: bool = False
     MULTILINGUAL_TTS_MODEL: str = "eleven_v3"
+
+    # Public "Let's Talk" Voice AI Demo safeguards (strictly disabled by default)
+    PUBLIC_VOICE_DEMO_ENABLED: bool = False
+    DEMO_MAX_SESSION_SECONDS: int = Field(default=120, ge=30, le=600)
+    DEMO_MAX_TURNS: int = Field(default=6, ge=1, le=30)
+    DEMO_MAX_CONCURRENT_SESSIONS: int = Field(default=1, ge=1, le=20)
+    DEMO_MAX_SESSIONS_PER_IP_PER_HOUR: int = Field(default=3, ge=1, le=100)
+    DEMO_DAILY_SESSION_LIMIT: int = Field(default=20, ge=1, le=1000)
+    DEMO_MAX_TURN_SECONDS: int = Field(default=30, ge=5, le=120)
+    DEMO_IDLE_TIMEOUT_SECONDS: int = Field(default=20, ge=5, le=120)
+    DEMO_SESSION_TOKEN_TTL_SECONDS: int = Field(default=180, ge=30, le=600)
+    DEMO_ALLOWED_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    DEMO_DAILY_AUDIO_SECONDS_BUDGET: int = Field(default=900, ge=30, le=100000)
+    DEMO_DAILY_CHARACTER_BUDGET: int = Field(default=3000, ge=100, le=500000)
+    DEMO_SESSION_SECRET: str = Field(default="", repr=False)
+
+    # LangGraph Agentic AI Architecture (planning & human-approval foundation)
+    AGENT_ENGINE_ENABLED: bool = False
+    AGENT_ENGINE_PROVIDER: Literal["langgraph"] = "langgraph"
+    AGENT_MAX_GRAPH_STEPS: int = Field(default=15, ge=5, le=50)
+    AGENT_TIMEOUT_SECONDS: int = Field(default=30, ge=5, le=120)
+    AGENT_MAX_HISTORY_MESSAGES: int = Field(default=20, ge=2, le=100)
+    AGENT_CHECKPOINT_ENABLED: bool = True
+    AGENT_MAX_CONCURRENT_RUNS: int = Field(default=2, ge=1, le=20)
+    AGENT_TOOL_EXECUTION_ENABLED: bool = False
+    AGENT_REQUIRE_APPROVAL: bool = True
+    AGENT_MAX_ACTIVE_RUNS: int = Field(default=200, ge=10, le=5000)
+    AGENT_SESSION_TTL_SECONDS: int = Field(default=1800, ge=60, le=86400)
 
     @field_validator("API_V1_PREFIX")
     @classmethod
@@ -140,7 +170,7 @@ class Settings(BaseSettings):
             stripped = f"/{stripped}"
         return stripped.rstrip("/") or "/api/v1"
 
-    @field_validator("CORS_ORIGINS", mode="before")
+    @field_validator("CORS_ORIGINS", "DEMO_ALLOWED_ORIGINS", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> list[str]:
         """Parse comma-separated strings or JSON arrays and reject unsafe wildcards."""

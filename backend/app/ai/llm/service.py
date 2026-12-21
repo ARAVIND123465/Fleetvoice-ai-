@@ -3,6 +3,7 @@
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 
 from fastapi import Request
 
@@ -63,6 +64,7 @@ class LogisticsChatService:
         language_detector: LanguageDetector | None = None,
         language_context: ConversationLanguageContextManager | None = None,
         switch_confirmation: bool = True,
+        prompt_builder: Callable[..., str] | None = None,
     ) -> None:
         self._provider = provider
         self._memory = memory_store
@@ -77,6 +79,14 @@ class LogisticsChatService:
             default_language=self._lang_registry.default_language,
         )
         self._switch_confirmation = switch_confirmation
+        self._prompt_builder: Callable[..., str] = (
+            prompt_builder or build_multilingual_logistics_prompt
+        )
+
+    @property
+    def prompt_builder(self) -> Callable[..., str]:
+        """Expose configured system prompt builder cleanly to pipelines."""
+        return self._prompt_builder
 
     @property
     def provider(self) -> BaseLLMProvider:
@@ -157,7 +167,7 @@ class LogisticsChatService:
             )
             for t in turns
         ]
-        system_prompt = build_multilingual_logistics_prompt(
+        system_prompt = self._prompt_builder(
             response_language_bcp47=decision.response_language,
             mixed_language_detected=detection.mixed_language_detected,
             language_switch_requested=decision.switched,

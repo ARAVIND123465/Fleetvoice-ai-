@@ -111,17 +111,16 @@ class ElevenLabsSTTProvider(BaseSTTProvider):
             params["enable_logging"] = "true" if self._enable_logging else "false"
 
         # Disable unneeded features for single-speaker logistics assistant by default
-        form_items: list[tuple[str, str]] = [
-            ("model_id", self._model),
-            ("diarize", "false"),
-            ("tag_audio_events", "false"),
-            ("timestamps_granularity", "word" if request_timestamps else "none"),
-        ]
+        form_data: dict[str, str | list[str]] = {
+            "model_id": self._model,
+            "diarize": "false",
+            "tag_audio_events": "false",
+            "timestamps_granularity": "word" if request_timestamps else "none",
+        }
         if language_code is not None:
-            form_items.append(("language_code", language_code))
+            form_data["language_code"] = language_code
         if secondary_language_codes and self._model == "scribe_v3":
-            for sec_code in secondary_language_codes:
-                form_items.append(("secondary_language_codes", sec_code))
+            form_data["secondary_language_codes"] = list(secondary_language_codes)
 
         attempts = self._max_retries + 1
         start = time.perf_counter()
@@ -136,9 +135,7 @@ class ElevenLabsSTTProvider(BaseSTTProvider):
                         url,
                         headers=headers,
                         params=params or None,
-                        data=dict(form_items)
-                        if not (secondary_language_codes and self._model == "scribe_v3")
-                        else form_items,
+                        data=form_data,
                         files={"file": (filename, audio_bytes, content_type)},
                     )
 

@@ -173,7 +173,7 @@ class VoiceProfileRegistry:
         ]
 
     def peek_profile(self, profile_id: str | None) -> VoiceProfileConfig:
-        """Inspect voice profile configuration cleanly without mutating or failing on missing key."""
+        """Inspect voice profile metadata cleanly without failing on missing key."""
         selected_id = (profile_id or DEFAULT_VOICE_PROFILE_ID).strip()
         profile = self._profiles.get(selected_id)
         if profile is None:

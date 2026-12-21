@@ -48,6 +48,11 @@ export function ConversationTranscript({
                 <span className="rounded bg-surface/10 px-1.5 py-0.5 font-mono text-[9px] text-frost">
                   {msg.language}
                 </span>
+                {msg.mixedLanguage ? (
+                  <span className="rounded bg-coral/20 px-1.5 py-0.5 font-mono text-[9px] text-coral">
+                    Mixed
+                  </span>
+                ) : null}
               </div>
               <div className="flex items-center gap-2">
                 {msg.latencyMs !== null ? (
@@ -57,8 +62,10 @@ export function ConversationTranscript({
               </div>
             </div>
 
-            {/* Safe text rendering — never executes HTML */}
-            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-frost">{msg.text}</p>
+            {/* Safe text rendering with Unicode font stack — never executes HTML */}
+            <p className="mt-1.5 whitespace-pre-wrap font-sans leading-relaxed text-frost">
+              {msg.text}
+            </p>
 
             {msg.role === 'assistant' ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">

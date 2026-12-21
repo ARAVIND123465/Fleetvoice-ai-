@@ -1,14 +1,17 @@
 import { Suspense, lazy, useState, type MouseEvent } from 'react';
+import { Mic } from 'lucide-react';
 import { TYPING_TOPICS } from '@/data/hero';
 import { useReducedMotion, useTypewriter } from '@/hooks';
 import { hasWebGLSupport } from '@/lib/theme';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { usePublicVoiceDemoTrigger } from '@/components/common/usePublicVoiceDemoTrigger';
 import { HeroDashboard } from './HeroDashboard';
 import { RingFallback } from './RingFallback';
 
 const LazyRingCanvas = lazy(() => import('./RingCanvas'));
 
 export function Hero(): JSX.Element {
+  const { openDemo } = usePublicVoiceDemoTrigger();
   const reducedMotion = useReducedMotion();
   const typedText = useTypewriter({
     words: TYPING_TOPICS,
@@ -71,6 +74,14 @@ export function Hero(): JSX.Element {
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => openDemo()}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-coral bg-coral px-5 py-2.5 text-sm font-bold text-navy shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            <span>Let&apos;s Talk</span>
+          </button>
           <a href="#demo" className="btn-primary">
             Get Started
           </a>

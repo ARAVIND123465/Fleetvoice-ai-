@@ -285,7 +285,8 @@ export async function synthesizeSpeechAudio(
 
 export async function sendTextChatTurn(params: {
   message: string;
-  language: GeminiChatLanguage;
+  language: GeminiChatLanguage | 'auto';
+  languageMode?: 'auto' | 'manual';
   sessionId?: string | null;
   baseUrl?: string;
   signal?: AbortSignal;
@@ -296,6 +297,9 @@ export async function sendTextChatTurn(params: {
       message: params.message,
       language: params.language,
     };
+    if (params.languageMode) {
+      payload.language_mode = params.languageMode;
+    }
     if (params.sessionId) {
       payload.session_id = params.sessionId;
     }

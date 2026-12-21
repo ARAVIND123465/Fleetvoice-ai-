@@ -6,15 +6,17 @@ import time
 import anyio
 from fastapi import Request
 
-from app.ai.language.language_mapper import (
-    APP_TO_ELEVENLABS_LANGUAGE,
-    normalize_to_app_bcp47,
-)
+from app.ai.agents.service import AgentOrchestrationService
 from app.ai.language.voice_router import VoiceRoutingService
 from app.ai.llm.service import LogisticsChatService, build_chat_service
 from app.ai.speech.audio_response import encode_audio_base64
 from app.ai.speech.audio_validator import validate_audio_bytes
-from app.ai.speech.language_mapper import map_bcp47_to_llm_language, resolve_provider_language_code
+from app.ai.speech.language_mapper import (
+    APP_TO_ELEVENLABS_LANGUAGE,
+    map_bcp47_to_llm_language,
+    normalize_to_app_bcp47,
+    resolve_provider_language_code,
+)
 from app.ai.speech.service import (
     SpeechToTextService,
     TextToSpeechService,
@@ -24,6 +26,7 @@ from app.ai.speech.service import (
 from app.ai.speech.text_normalizer import normalize_text_for_speech
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppAPIError
+from app.schemas.agent import AgentRunRequest, AgentSanitizedVoiceMetadata
 from app.schemas.chat import ChatRequest
 from app.schemas.speech import VoiceConversationResponse, VoicePipelineLatencies
 
@@ -60,11 +63,13 @@ class VoiceConversationPipeline:
         stt_service: SpeechToTextService,
         chat_service: LogisticsChatService,
         tts_service: TextToSpeechService,
+        agent_service: AgentOrchestrationService | None = None,
     ) -> None:
         self._settings = settings
         self._stt_service = stt_service
         self._chat_service = chat_service
         self._tts_service = tts_service
+        self._agent_service = agent_service
 
     async def converse(
         self,
@@ -84,11 +89,7 @@ class VoiceConversationPipeline:
         # Validate language hint before inspecting audio so invalid tags fail fast
         resolve_provider_language_code(language)
         is_auto_mode = language is None or language.strip().lower() in ("", "auto")
-        req_bcp47 = (
-            None
-            if is_auto_mode
-            else normalize_to_app_bcp47(language, allow_auto=True)
-        )
+        req_bcp47 = None if is_auto_mode else normalize_to_app_bcp47(language, allow_auto=True)
 
         # 1. Audio validation
         val_start = time.perf_counter()
@@ -118,9 +119,7 @@ class VoiceConversationPipeline:
         llm_language = (
             "auto"
             if is_auto_mode
-            else map_bcp47_to_llm_language(
-                req_bcp47 if req_bcp47 is not None else stt_res.language
-            )
+            else map_bcp47_to_llm_language(req_bcp47 if req_bcp47 is not None else stt_res.language)
         )
         chat_payload = ChatRequest(
             message=stt_res.transcript,
@@ -134,18 +133,53 @@ class VoiceConversationPipeline:
             else None
         )
 
-        # 4. Gemini LLM generation (on failure, preserve transcript safely without fabricating AI)
+        # 4. Agentic LangGraph orchestration when enabled (single Gemini reply) or direct Gemini
         llm_start = time.perf_counter()
+        agent_meta: AgentSanitizedVoiceMetadata | None = None
         try:
-            chat_res = await anyio.to_thread.run_sync(
-                lambda: self._chat_service.chat(
-                    chat_payload,
+            if self._settings.AGENT_ENGINE_ENABLED and self._agent_service is not None:
+                agent_res, _ = await self._agent_service.run_agent(
+                    AgentRunRequest(
+                        message=stt_res.transcript,
+                        session_id=session_id,
+                        language=llm_language,
+                        language_mode="auto" if is_auto_mode else "manual",
+                    ),
                     client_key=client_key,
+                    scope="internal",
                     stt_detected_language=raw_stt_code,
                     stt_probability=stt_res.language_probability,
                     explicit_selection_mode="auto" if is_auto_mode else "manual",
+                    bypass_enabled_gate=False,
+                    raise_on_provider_error=True,
                 )
-            )
+                reply_session_id = agent_res.session_id
+                reply_text = agent_res.response
+                multilingual_base = agent_res.multilingual
+                agent_meta = AgentSanitizedVoiceMetadata(
+                    run_id=agent_res.run_id,
+                    intent=agent_res.intent,
+                    workflow=agent_res.workflow,
+                    workflow_status=agent_res.workflow_status,
+                    missing_information=agent_res.missing_information,
+                    sanitized_proposed_actions=agent_res.sanitized_proposed_actions,
+                    approval_required=agent_res.approval_required,
+                    approval_status=agent_res.approval_status,
+                    safety_status=agent_res.safety_status,
+                )
+            else:
+                chat_res = await anyio.to_thread.run_sync(
+                    lambda: self._chat_service.chat(
+                        chat_payload,
+                        client_key=client_key,
+                        stt_detected_language=raw_stt_code,
+                        stt_probability=stt_res.language_probability,
+                        explicit_selection_mode="auto" if is_auto_mode else "manual",
+                    )
+                )
+                reply_session_id = chat_res.session_id
+                reply_text = chat_res.response
+                multilingual_base = chat_res.multilingual
         except AppAPIError as exc:
             raise PartialPipelineLLMError(
                 upstream=exc,
@@ -155,8 +189,8 @@ class VoiceConversationPipeline:
         llm_ms = max(1, round((time.perf_counter() - llm_start) * 1000))
 
         resolved_response_bcp47 = (
-            chat_res.multilingual.response_language
-            if chat_res.multilingual is not None
+            multilingual_base.response_language
+            if multilingual_base is not None
             else stt_res.language
         )
 
@@ -184,7 +218,7 @@ class VoiceConversationPipeline:
         tts_start = time.perf_counter()
         try:
             speech_ready_text = normalize_text_for_speech(
-                chat_res.response,
+                reply_text,
                 max_length=self._settings.TTS_MAX_TEXT_LENGTH,
             )
             text_normalization_ms = max(1, round((time.perf_counter() - norm_start) * 1000))
@@ -213,7 +247,7 @@ class VoiceConversationPipeline:
         tts_ms = max(1, round((time.perf_counter() - tts_start) * 1000))
         total_ms = max(1, round((time.perf_counter() - pipeline_start) * 1000))
 
-        multilingual_meta = chat_res.multilingual
+        multilingual_meta = multilingual_base
         if multilingual_meta is not None:
             multilingual_meta = multilingual_meta.model_copy(
                 update={
@@ -232,16 +266,16 @@ class VoiceConversationPipeline:
         )
 
         return VoiceConversationResponse(
-            session_id=chat_res.session_id,
+            session_id=reply_session_id,
             transcript=stt_res.transcript,
-            response=chat_res.response,
+            response=reply_text,
             language=resolved_response_bcp47,
             audio_available=audio_available,
             audio_base64=audio_base64,
             audio_mime_type=audio_mime_type,
             tts_error_code=tts_error_code,
             stt_provider=stt_res.provider,
-            llm_provider="gemini",
+            llm_provider=("langgraph+gemini" if agent_meta is not None else "gemini"),
             tts_provider=tts_provider,
             voice_profile=resolved_profile,
             latency_ms=total_ms,
@@ -250,6 +284,7 @@ class VoiceConversationPipeline:
             duration_seconds=stt_res.duration_seconds,
             language_probability=stt_res.language_probability,
             multilingual=multilingual_meta,
+            agent=agent_meta,
         )
 
 
@@ -267,12 +302,16 @@ def get_voice_pipeline(request: Request) -> VoiceConversationPipeline:
         chat_service if isinstance(chat_service, LogisticsChatService) else build_chat_service(cfg)
     )
     tts_service = get_tts_service(request)
+    agent_service = getattr(request.app.state, "agent_service", None)
 
     pipeline = VoiceConversationPipeline(
         settings=cfg,
         stt_service=stt_service,
         chat_service=resolved_chat,
         tts_service=tts_service,
+        agent_service=agent_service
+        if isinstance(agent_service, AgentOrchestrationService)
+        else None,
     )
     request.app.state.voice_pipeline = pipeline
     return pipeline

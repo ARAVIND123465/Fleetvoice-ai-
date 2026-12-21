@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.agents.service import AgentOrchestrationService
+from app.ai.demo.service import PublicVoiceDemoService, build_public_demo_service
 from app.ai.llm.service import build_chat_service
 from app.ai.realtime.session_manager import (
     RealtimeSessionManager,
@@ -42,6 +44,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     realtime_mgr = getattr(app.state, "realtime_manager", None)
     if isinstance(realtime_mgr, RealtimeSessionManager):
         await realtime_mgr.connection_manager.close_all()
+    demo_svc = getattr(app.state, "demo_service", None)
+    if isinstance(demo_svc, PublicVoiceDemoService):
+        await demo_svc.realtime_manager.connection_manager.close_all()
     dispose_db_engine()
     logger.info("Shutting down %s", settings.APP_NAME)
 
@@ -72,10 +77,19 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         },
     )
     chat_service = build_chat_service(settings)
+    agent_service = AgentOrchestrationService(
+        settings=settings,
+        provider=chat_service.provider,
+        memory_store=chat_service.memory_store,
+        language_registry=chat_service.language_registry,
+        language_detector=chat_service.language_detector,
+        language_context=chat_service.language_context,
+    )
     speech_service = build_speech_service(settings, chat_service=chat_service)
     tts_service = build_tts_service(settings)
     application.state.settings = settings
     application.state.chat_service = chat_service
+    application.state.agent_service = agent_service
     application.state.speech_service = speech_service
     application.state.tts_service = tts_service
     application.state.voice_pipeline = VoiceConversationPipeline(
@@ -83,19 +97,23 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         stt_service=speech_service,
         chat_service=chat_service,
         tts_service=tts_service,
+        agent_service=agent_service,
     )
     application.state.realtime_manager = build_realtime_session_manager(
         settings,
         chat_service=chat_service,
+        agent_service=agent_service,
     )
+    application.state.demo_service = build_public_demo_service(settings)
 
     # CORS uses explicit allow_origins rather than wildcard '*' when credentials are enabled
+    combined_origins = list(dict.fromkeys([*settings.CORS_ORIGINS, *settings.DEMO_ALLOWED_ORIGINS]))
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
+        allow_origins=combined_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Demo-Token"],
         expose_headers=[
             "X-Request-ID",
             "X-Audio-Format",

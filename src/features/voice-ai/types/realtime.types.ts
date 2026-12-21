@@ -1,3 +1,5 @@
+import type { AgentOperationalMetadata } from './voice.types';
+
 export type RealtimeConversationState =
   | 'idle'
   | 'connecting'
@@ -52,6 +54,7 @@ export interface SessionReadyServerEvent extends ServerBaseEvent {
   type: 'session.ready';
   state: RealtimeConversationState;
   language: string;
+  language_mode?: 'auto' | 'manual';
   voice_profile: string;
   audio_format: string;
   tts_output_format: string;
@@ -68,7 +71,44 @@ export interface SessionStateServerEvent extends ServerBaseEvent {
   state: RealtimeConversationState;
   reason?: string;
   language?: string;
+  language_mode?: 'auto' | 'manual';
   voice_profile?: string;
+}
+
+export interface LanguageDetectedServerEvent extends ServerBaseEvent {
+  type: 'language.detected';
+  detected_language: string | null;
+  confidence: 'high' | 'medium' | 'low' | 'uncertain';
+  mixed_language_detected: boolean;
+  source: string;
+  language_probability: number | null;
+  is_final: boolean;
+}
+
+export interface LanguageChangedServerEvent extends ServerBaseEvent {
+  type: 'language.changed';
+  previous_language: string;
+  preferred_language: string;
+  response_language: string;
+  language_mode: 'auto' | 'manual';
+  source: string;
+  preserved_context: boolean;
+}
+
+export interface LanguageConfirmationRequiredServerEvent extends ServerBaseEvent {
+  type: 'language.confirmation_required';
+  detected_language: string | null;
+  current_language: string;
+  reason: string;
+  suggested_languages: string[];
+}
+
+export interface LanguageUnsupportedServerEvent extends ServerBaseEvent {
+  type: 'language.unsupported';
+  requested_language: string;
+  active_language: string;
+  supported_languages: string[];
+  reason: string;
 }
 
 export interface TranscriptPartialServerEvent extends ServerBaseEvent {
@@ -102,6 +142,7 @@ export interface AssistantTextFinalServerEvent extends ServerBaseEvent {
   cancelled: boolean;
   llm_first_token_ms: number;
   llm_total_ms: number;
+  agent?: AgentOperationalMetadata | null;
 }
 
 export interface AudioStartServerEvent extends ServerBaseEvent {
@@ -158,6 +199,10 @@ export interface PongServerEvent extends ServerBaseEvent {
 export type ServerRealtimeEvent =
   | SessionReadyServerEvent
   | SessionStateServerEvent
+  | LanguageDetectedServerEvent
+  | LanguageChangedServerEvent
+  | LanguageConfirmationRequiredServerEvent
+  | LanguageUnsupportedServerEvent
   | TranscriptPartialServerEvent
   | TranscriptFinalServerEvent
   | AssistantTextDeltaServerEvent
@@ -177,6 +222,7 @@ export interface RealtimeTranscriptEntry {
   language: string;
   isFinal: boolean;
   interrupted: boolean;
+  mixedLanguage?: boolean;
   timestampIso: string;
   ttsErrorCode?: string | null;
 }

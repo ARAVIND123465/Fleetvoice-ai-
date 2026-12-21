@@ -10,6 +10,12 @@ import {
   VoiceApiError,
 } from '../services/voiceApi';
 import type {
+  LanguageSelectionMode,
+  LanguagesListApiResponse,
+  SelectableLanguageCode,
+} from '../types/language.types';
+import type {
+  AgentOperationalMetadata,
   BackendHealthStatus,
   VoiceConversationState,
   VoiceErrorInfo,
@@ -18,9 +24,14 @@ import type {
   VoiceProfileInfo,
   VoiceTranscriptEntry,
 } from '../types/voice.types';
-import { buildAudioFilename, toGeminiLanguageLabel } from '../utils/audio';
+import {
+  buildAudioFilename,
+  normalizeToSelectableLanguage,
+  toGeminiLanguageLabel,
+} from '../utils/audio';
 import { type RecordedAudioPayload, useAudioRecorder } from './useAudioRecorder';
 import { useAudioPlayback } from './useAudioPlayback';
+import { useConversationLanguage } from './useConversationLanguage';
 import { useMicrophone } from './useMicrophone';
 
 const MAX_TRANSCRIPT_ENTRIES = 40;
@@ -37,7 +48,15 @@ function appendBoundedTranscript(
 
 export interface UseVoiceConversationReturn {
   conversationState: VoiceConversationState;
-  language: VoiceLanguageCode;
+  language: SelectableLanguageCode;
+  selectionMode: LanguageSelectionMode;
+  activeResponseLanguage: VoiceLanguageCode;
+  detectedLanguage: string | null;
+  detectedProbability: number | null;
+  mixedLanguageDetected: boolean;
+  confirmationRequired: boolean;
+  unsupportedNotice: string | null;
+  languageCatalog: LanguagesListApiResponse | null;
   voiceProfile: string;
   availableVoices: ReadonlyArray<VoiceProfileInfo>;
   backendHealth: BackendHealthStatus | null;
@@ -46,11 +65,13 @@ export interface UseVoiceConversationReturn {
   maxTurns: number;
   messages: ReadonlyArray<VoiceTranscriptEntry>;
   lastLatencies: VoicePipelineLatencies | null;
+  agentStatus: AgentOperationalMetadata | null;
   error: VoiceErrorInfo | null;
   mic: ReturnType<typeof useMicrophone>;
   recorder: ReturnType<typeof useAudioRecorder>;
   playback: ReturnType<typeof useAudioPlayback>;
-  setLanguage: (lang: VoiceLanguageCode) => void;
+  setLanguage: (lang: SelectableLanguageCode) => void;
+  confirmDetectedLanguage: (lang: VoiceLanguageCode) => void;
   setVoiceProfile: (profileId: string) => void;
   refreshBackendStatus: () => Promise<void>;
   startConversation: () => Promise<void>;
@@ -74,7 +95,6 @@ export function useVoiceConversation(options?: {
   const maxTurns = options?.maxTurns ?? FRONTEND_ENV.voiceMaxTurns;
 
   const [conversationState, setConversationState] = useState<VoiceConversationState>('idle');
-  const [language, setLanguage] = useState<VoiceLanguageCode>('en-IN');
   const [voiceProfile, setVoiceProfile] = useState<string>('logistics_assistant');
   const [availableVoices, setAvailableVoices] = useState<VoiceProfileInfo[]>([]);
   const [backendHealth, setBackendHealth] = useState<BackendHealthStatus | null>(null);
@@ -82,7 +102,22 @@ export function useVoiceConversation(options?: {
   const [turnCount, setTurnCount] = useState<number>(0);
   const [messages, setMessages] = useState<VoiceTranscriptEntry[]>([]);
   const [lastLatencies, setLastLatencies] = useState<VoicePipelineLatencies | null>(null);
+  const [agentStatus, setAgentStatus] = useState<AgentOperationalMetadata | null>(null);
   const [error, setError] = useState<VoiceErrorInfo | null>(null);
+
+  const langState = useConversationLanguage({
+    apiBaseUrl,
+    initialLanguage: 'en-IN',
+    autoLoadCatalog: false,
+  });
+  const {
+    selectedLanguage: language,
+    selectionMode,
+    refreshLanguages,
+    selectLanguage,
+    applyMetadata,
+    resetLanguageState,
+  } = langState;
 
   const inFlightRef = useRef<boolean>(false);
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -133,6 +168,26 @@ export function useVoiceConversation(options?: {
     },
   });
 
+  const setLanguage = useCallback(
+    (next: SelectableLanguageCode): void => {
+      void selectLanguage(next, {
+        sessionId: sessionIdRef.current,
+        voiceProfile,
+      });
+    },
+    [selectLanguage, voiceProfile],
+  );
+
+  const confirmDetectedLanguage = useCallback(
+    (next: VoiceLanguageCode): void => {
+      void selectLanguage(next, {
+        sessionId: sessionIdRef.current,
+        voiceProfile,
+      });
+    },
+    [selectLanguage, voiceProfile],
+  );
+
   const refreshBackendStatus = useCallback(async (): Promise<void> => {
     const controller = new AbortController();
     try {
@@ -142,10 +197,11 @@ export function useVoiceConversation(options?: {
       ]);
       setBackendHealth(health);
       setAvailableVoices(voices.voices);
+      await refreshLanguages(controller.signal);
     } catch {
       // Leave health null on unreachable backend without throwing during background poll
     }
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, refreshLanguages]);
 
   useEffect(() => {
     void refreshBackendStatus();
@@ -176,6 +232,11 @@ export function useVoiceConversation(options?: {
         setSessionId(res.session_id);
         setTurnCount((prev) => prev + 1);
         setLastLatencies(res.latencies);
+        setAgentStatus(res.agent ?? null);
+        applyMetadata(res.multilingual);
+
+        const resolvedRespLang = res.multilingual?.response_language ?? res.language;
+        const resolvedUserLang = res.multilingual?.detected_language ?? res.language;
 
         const nowIso = new Date().toISOString();
         const userEntry: VoiceTranscriptEntry = {
@@ -183,7 +244,10 @@ export function useVoiceConversation(options?: {
           role: 'user',
           text: res.transcript,
           timestampIso: nowIso,
-          language: res.language,
+          language: resolvedUserLang,
+          mixedLanguage: res.multilingual?.mixed_language_detected ?? false,
+          detectedProbability:
+            res.multilingual?.detected_language_probability ?? res.language_probability,
           audioAvailable: false,
           audioBase64: null,
           audioMimeType: null,
@@ -196,7 +260,8 @@ export function useVoiceConversation(options?: {
           role: 'assistant',
           text: res.response,
           timestampIso: nowIso,
-          language: res.language,
+          language: resolvedRespLang,
+          mixedLanguage: res.multilingual?.mixed_language_detected ?? false,
           audioAvailable: res.audio_available,
           audioBase64: res.audio_base64,
           audioMimeType: res.audio_mime_type,
@@ -272,7 +337,7 @@ export function useVoiceConversation(options?: {
         inFlightRef.current = false;
       }
     },
-    [apiBaseUrl, language, mic.hasActiveStream, playback, voiceProfile],
+    [apiBaseUrl, applyMetadata, language, mic.hasActiveStream, playback, voiceProfile],
   );
 
   submitRecordedPayloadRef.current = submitRecordedPayload;
@@ -392,6 +457,7 @@ export function useVoiceConversation(options?: {
         const res = await sendTextChatTurn({
           message: cleaned,
           language: toGeminiLanguageLabel(language),
+          languageMode: selectionMode,
           sessionId: sessionIdRef.current,
           baseUrl: apiBaseUrl,
           signal: controller.signal,
@@ -399,14 +465,18 @@ export function useVoiceConversation(options?: {
 
         setSessionId(res.session_id);
         setTurnCount((prev) => prev + 1);
+        applyMetadata(res.multilingual);
         const nowIso = new Date().toISOString();
+        const resolvedReplyCode =
+          res.multilingual?.response_language ?? normalizeToSelectableLanguage(res.language);
 
         const userMsg: VoiceTranscriptEntry = {
           id: `usr-${Date.now()}`,
           role: 'user',
           text: cleaned,
           timestampIso: nowIso,
-          language,
+          language: res.multilingual?.detected_language ?? language,
+          mixedLanguage: res.multilingual?.mixed_language_detected ?? false,
           audioAvailable: false,
           audioBase64: null,
           audioMimeType: null,
@@ -419,7 +489,8 @@ export function useVoiceConversation(options?: {
           role: 'assistant',
           text: res.response,
           timestampIso: nowIso,
-          language,
+          language: resolvedReplyCode,
+          mixedLanguage: res.multilingual?.mixed_language_detected ?? false,
           audioAvailable: false,
           audioBase64: null,
           audioMimeType: null,
@@ -448,7 +519,7 @@ export function useVoiceConversation(options?: {
         inFlightRef.current = false;
       }
     },
-    [apiBaseUrl, language, maxTurns, mic.hasActiveStream, turnCount],
+    [apiBaseUrl, applyMetadata, language, maxTurns, mic.hasActiveStream, selectionMode, turnCount],
   );
 
   const playMessageAudio = useCallback(
@@ -531,7 +602,9 @@ export function useVoiceConversation(options?: {
     setTurnCount(0);
     setMessages([]);
     setLastLatencies(null);
+    setAgentStatus(null);
     setError(null);
+    resetLanguageState();
     mic.clearError();
     recorder.clearError();
     playback.clearError();
@@ -540,7 +613,7 @@ export function useVoiceConversation(options?: {
       await resetVoiceSession(oldSessionId, { baseUrl: apiBaseUrl });
     }
     setConversationState(mic.hasActiveStream ? 'ready' : 'idle');
-  }, [apiBaseUrl, cancelPendingRequest, mic, playback, recorder]);
+  }, [apiBaseUrl, cancelPendingRequest, mic, playback, recorder, resetLanguageState]);
 
   const endConversation = useCallback(async (): Promise<void> => {
     cancelPendingRequest();
@@ -577,6 +650,14 @@ export function useVoiceConversation(options?: {
   return {
     conversationState,
     language,
+    selectionMode: langState.selectionMode,
+    activeResponseLanguage: langState.activeResponseLanguage,
+    detectedLanguage: langState.detectedLanguage,
+    detectedProbability: langState.detectedProbability,
+    mixedLanguageDetected: langState.mixedLanguageDetected,
+    confirmationRequired: langState.confirmationRequired,
+    unsupportedNotice: langState.unsupportedNotice,
+    languageCatalog: langState.languageCatalog,
     voiceProfile,
     availableVoices,
     backendHealth,
@@ -585,11 +666,13 @@ export function useVoiceConversation(options?: {
     maxTurns,
     messages,
     lastLatencies,
+    agentStatus,
     error: error ?? mic.error ?? recorder.error ?? playback.error,
     mic,
     recorder,
     playback,
     setLanguage,
+    confirmDetectedLanguage,
     setVoiceProfile,
     refreshBackendStatus,
     startConversation,

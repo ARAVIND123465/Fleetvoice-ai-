@@ -35,7 +35,6 @@ from app.ai.language.response_validator import (
     sanitize_spoken_reply_text,
     verify_identifiers_preserved,
 )
-from app.ai.language.voice_router import VoiceRoutingService
 
 __all__ = [
     "CodeSwitchAnalysis",
@@ -55,7 +54,6 @@ __all__ = [
     "ResolvedTurnLanguageDecision",
     "StructuredMultilingualDecision",
     "VoiceRouteDecision",
-    "VoiceRoutingService",
     "analyze_code_switching",
     "build_glossary_prompt_hint",
     "detect_known_cities",

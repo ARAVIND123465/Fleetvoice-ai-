@@ -5,23 +5,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-LanguageMode = Literal["auto", "manual"]
-LanguageSource = Literal[
-    "manual_selection",
-    "explicit_command",
-    "session_preference",
-    "stt_detected",
-    "text_script_hint",
-    "default_fallback",
-]
+from app.schemas.language import (
+    LanguageAvailabilityStatus,
+    LanguageMode,
+    LanguageSource,
+)
+
 DetectionConfidence = Literal["high", "medium", "low", "uncertain"]
-LanguageAvailabilityStatus = Literal[
-    "available",
-    "ready_unverified",
-    "text_only",
-    "not_configured",
-    "disabled",
-]
 
 
 @dataclass(frozen=True)

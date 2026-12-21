@@ -1,8 +1,11 @@
+import { Mic } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePublicVoiceDemoTrigger } from '@/components/common/usePublicVoiceDemoTrigger';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { cn } from '@/lib/utils';
 
 export function FinalCTA(): JSX.Element {
+  const { openDemo } = usePublicVoiceDemoTrigger();
   return (
     <section
       id="demo"
@@ -21,6 +24,14 @@ export function FinalCTA(): JSX.Element {
           multilingual voice agents.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => openDemo()}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] bg-coral px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-navy shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frost"
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            <span>Let&apos;s Talk</span>
+          </button>
           <a
             href="mailto:hello@example.com?subject=FleetVoice%20AI%20Demo%20Request"
             className={cn(buttonVariants({ variant: 'light' }))}

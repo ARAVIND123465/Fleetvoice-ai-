@@ -1,15 +1,27 @@
 """Language-aware ElevenLabs voice and TTS model routing with explicit fallback."""
 
+from typing import Protocol
+
 from app.ai.language.base import VoiceRouteDecision
-from app.ai.language.language_registry import LanguageRegistry
-from app.ai.speech.language_mapper import (
+from app.ai.language.language_mapper import (
     BCP47_TO_ISO639_1,
     get_tts_model_spec,
     resolve_tts_language_for_model,
 )
-from app.ai.speech.voice_registry import VoiceProfileRegistry
+from app.ai.language.language_registry import LanguageRegistry
 from app.core.config import Settings
 from app.core.exceptions import UnsupportedTTSLanguageError
+
+
+class _VoiceProfileLike(Protocol):
+    profile_id: str
+    provider_voice_id: str
+
+
+class VoiceRegistryProtocol(Protocol):
+    """Structural contract decoupling VoiceRoutingService cleanly from speech package init."""
+
+    def peek_profile(self, profile_id: str | None) -> _VoiceProfileLike: ...
 
 
 class VoiceRoutingService:
@@ -20,7 +32,7 @@ class VoiceRoutingService:
         *,
         settings: Settings,
         language_registry: LanguageRegistry,
-        voice_registry: VoiceProfileRegistry,
+        voice_registry: VoiceRegistryProtocol,
     ) -> None:
         self._settings = settings
         self._langs = language_registry
@@ -32,8 +44,11 @@ class VoiceRoutingService:
         language_bcp47: str,
         voice_profile: str | None = None,
         for_realtime: bool = False,
+        allow_batch_model_fallback: bool | None = None,
     ) -> VoiceRouteDecision:
         """Determine verified TTS synthesis parameters or clean text-only limitation."""
+        if allow_batch_model_fallback is None:
+            allow_batch_model_fallback = for_realtime
         defn = self._langs.get(language_bcp47)
         if defn is None:
             return VoiceRouteDecision(
@@ -86,9 +101,9 @@ class VoiceRoutingService:
                 ),
             )
 
-        # Requested model omits target language (e.g., eleven_flash_v2_5 omits Kannada kn-IN)
+        # Streaming model omits target language (e.g. eleven_flash_v2_5 omits Kannada kn-IN)
         multi_spec = get_tts_model_spec(multilingual_model)
-        if language_bcp47 in multi_spec.supported_bcp47:
+        if allow_batch_model_fallback and language_bcp47 in multi_spec.supported_bcp47:
             iso_lang = (
                 BCP47_TO_ISO639_1.get(language_bcp47)
                 if multi_spec.accepts_language_code_param
@@ -100,17 +115,17 @@ class VoiceRoutingService:
                 voice_profile_id=profile_summary.profile_id,
                 provider_voice_id=profile_summary.provider_voice_id,
                 tts_language_code=iso_lang,
-                output_format=output_format if for_realtime else self._settings.TTS_OUTPUT_FORMAT,
-                streaming_supported=True,
+                output_format=self._settings.TTS_OUTPUT_FORMAT if for_realtime else output_format,
+                streaming_supported=False,
                 batch_fallback_recommended=for_realtime,
                 voice_available=has_api_key and has_voice_id,
                 limitation_note=(
-                    f"Model '{preferred_model}' does not support {language_bcp47}; "
-                    f"routed cleanly to '{multilingual_model}'."
+                    f"Streaming TTS model '{preferred_model}' does not support {language_bcp47}; "
+                    f"falling back to batch synthesis with '{multilingual_model}'."
                 ),
             )
 
-        # Language has no compatible configured TTS model -> keep text cleanly
+        # Language unavailable on configured TTS model -> text reply with honest disclosure
         return VoiceRouteDecision(
             language_bcp47=language_bcp47,
             model_id=preferred_model,
@@ -122,8 +137,8 @@ class VoiceRoutingService:
             batch_fallback_recommended=False,
             voice_available=False,
             limitation_note=(
-                f"Speech synthesis unavailable for '{language_bcp47}' on configured TTS models; "
-                "returning validated text response without switching language."
+                f"Speech synthesis unavailable for '{language_bcp47}' on model "
+                f"'{preferred_model}'; returning validated text reply without switching language."
             ),
         )
 
