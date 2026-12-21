@@ -69,3 +69,13 @@ class BaseLLMProvider(ABC):
             history=history,
         )
         yield LLMStreamChunk(text_delta=result.text, is_final=True, usage=result.usage)
+
+    def count_tokens(
+        self,
+        *,
+        system_instruction: str,
+        user_message: str,
+        history: Sequence[LLMMessage],
+    ) -> int | None:
+        """Return exact provider token count when available, or None for local estimation."""
+        return None

@@ -21,6 +21,8 @@ from app.ai.language.response_validator import (
 )
 from app.ai.llm.base import BaseLLMProvider, LLMMessage
 from app.ai.llm.gemini_provider import GeminiLLMProvider
+from app.ai.memory.entity_memory import is_explicit_correction
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.memory.session_store import InMemoryConversationStore
 from app.ai.prompts.multilingual_prompt import build_multilingual_logistics_prompt
 from app.core.config import Settings, get_settings
@@ -65,11 +67,17 @@ class LogisticsChatService:
         language_context: ConversationLanguageContextManager | None = None,
         switch_confirmation: bool = True,
         prompt_builder: Callable[..., str] | None = None,
+        memory_manager: UnifiedConversationMemoryManager | None = None,
     ) -> None:
         self._provider = provider
         self._memory = memory_store
         self._limiter = rate_limiter
         cfg = get_settings()
+        self._memory_manager = memory_manager or UnifiedConversationMemoryManager(
+            settings=cfg,
+            store=memory_store,
+            llm_provider=provider,
+        )
         self._lang_registry = language_registry or LanguageRegistry(cfg)
         self._lang_detector = language_detector or LanguageDetector(
             self._lang_registry,
@@ -125,7 +133,15 @@ class LogisticsChatService:
         """Generate a real LLM reply using bounded session history and multilingual guardrails."""
         self._limiter.check_or_raise(client_key)
 
-        session_id = self._memory.resolve_or_create_session(payload.session_id)
+        req_scope = (
+            "public_demo"
+            if payload.session_id and payload.session_id.startswith("demo_")
+            else "internal"
+        )
+        session_id = self._memory.resolve_or_create_session(
+            payload.session_id,
+            scope=req_scope,  # type: ignore[arg-type]
+        )
         existing_lang_ctx = self._lang_context.get(session_id)
         confirmed_pref = (
             existing_lang_ctx.last_confirmed_language
@@ -178,8 +194,37 @@ class LogisticsChatService:
             ),
         )
 
+        # Route through unified token-budgeted ContextBuilder when enabled cleanly
+        scope = "public_demo" if session_id.startswith("demo_") else "internal"
+        ctx_pkg = None
+        if self._memory_manager.config.enabled:
+            is_explicit_correction(payload.message)
+            self._memory_manager.record_user_turn_entities(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                user_text=payload.message,
+                validated_entities={},
+                language=decision.response_language,
+            )
+            ctx_pkg = self._memory_manager.prepare_turn_context(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                user_text=payload.message,
+                trusted_system_instruction=system_prompt,
+            )
+            effective_system_prompt = ctx_pkg["trusted_system_instruction"]
+            history = [
+                LLMMessage(
+                    role="model" if m["role"] == "model" else "user",
+                    content=m["content"],
+                )
+                for m in ctx_pkg["history_messages"]
+            ]
+        else:
+            effective_system_prompt = system_prompt
+
         result = self._provider.generate_reply(
-            system_instruction=system_prompt,
+            system_instruction=effective_system_prompt,
             user_message=payload.message,
             history=history,
         )
@@ -200,8 +245,32 @@ class LogisticsChatService:
             assistant_reply=validated.response_text,
         )
 
-        # Persist completed turn pair only after successful provider generation
-        self._memory.append_turn(session_id, payload.message, validated.response_text)
+        # Persist completed turn pair once in authoritative unified memory
+        if self._memory_manager.config.enabled:
+            self._memory_manager.sync_post_turn(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                intent="GENERAL_LOGISTICS_QUERY",
+                workflow="general_assistant",
+                workflow_status="completed",
+                missing_information=[],
+                proposed_actions=[],
+                response_text=validated.response_text,
+                response_language=validated.response_language,
+                language_mode=decision.selection_mode,
+                detected_language=detection.detected_language,
+                delivery_status="delivered_text",
+                provider_tokens_used=(
+                    result.usage.total_tokens if result.usage is not None else None
+                ),
+            )
+        else:
+            self._memory.append_turn(
+                session_id,
+                payload.message,
+                validated.response_text,
+                language=validated.response_language,
+            )
 
         usage = (
             TokenUsage(

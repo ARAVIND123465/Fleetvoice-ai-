@@ -24,6 +24,7 @@ from app.ai.language.language_registry import LanguageRegistry
 from app.ai.llm.base import BaseLLMProvider
 from app.ai.llm.gemini_provider import GeminiLLMProvider
 from app.ai.llm.service import SlidingWindowRateLimiter
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.memory.session_store import InMemoryConversationStore
 from app.core.config import Settings, get_settings
 from app.core.exceptions import (
@@ -74,11 +75,17 @@ class AgentOrchestrationService:
         language_context: ConversationLanguageContextManager,
         checkpoint_manager: IsolatedAgentCheckpointManager | None = None,
         rate_limiter: SlidingWindowRateLimiter | None = None,
+        memory_manager: UnifiedConversationMemoryManager | None = None,
     ) -> None:
         self._settings = settings
         self._config = AgentRuntimeConfig.from_settings(settings)
         self._provider = provider
         self._memory = memory_store
+        self._memory_manager = memory_manager or UnifiedConversationMemoryManager(
+            settings=settings,
+            store=memory_store,
+            llm_provider=provider,
+        )
         self._lang_registry = language_registry
         self._lang_detector = language_detector
         self._lang_context = language_context
@@ -92,6 +99,11 @@ class AgentOrchestrationService:
             max_active_sessions=settings.AI_MAX_ACTIVE_SESSIONS,
             max_active_runs=self._config.max_active_runs,
         )
+        # Synchronize expiration & reset across shared memory store, checkpoints & languages
+        self._memory.attach_linked_managers(
+            checkpoint_manager=self._checkpoints,
+            language_context=self._lang_context,
+        )
         self._graph = build_logistics_agent_graph(
             config=self._config,
             provider=provider,
@@ -101,6 +113,7 @@ class AgentOrchestrationService:
             language_context=language_context,
             switch_confirmation=settings.LANGUAGE_SWITCH_CONFIRMATION,
             checkpointer=self._checkpoints.checkpointer,
+            memory_manager=self._memory_manager,
         )
         self._orchestrator = LangGraphOrchestrator(graph=self._graph, config=self._config)
 
@@ -115,6 +128,10 @@ class AgentOrchestrationService:
     @property
     def checkpoint_manager(self) -> IsolatedAgentCheckpointManager:
         return self._checkpoints
+
+    @property
+    def memory_manager(self) -> UnifiedConversationMemoryManager:
+        return self._memory_manager
 
     def capabilities(self) -> AgentCapabilitiesResponse:
         return AgentCapabilitiesResponse(
@@ -152,11 +169,12 @@ class AgentOrchestrationService:
         self._rate_limiter.check_or_raise(client_key)
 
         if trusted_session_id:
-            session_id = self._memory.ensure_session(trusted_session_id)
+            session_id = self._memory.ensure_session(trusted_session_id, scope=scope)
         else:
-            session_id = self._memory.resolve_or_create_session(payload.session_id)
+            session_id = self._memory.resolve_or_create_session(payload.session_id, scope=scope)
 
         thread_id = self._checkpoints.resolve_thread_id(session_id=session_id, scope=scope)
+        self._memory_manager.bind_thread(session_id=session_id, scope=scope, thread_id=thread_id)
         run_id = f"run_{secrets.token_urlsafe(12)}"
 
         raw_lang = payload.language.strip()
@@ -341,6 +359,7 @@ def build_agent_service(
     language_registry: LanguageRegistry | None = None,
     language_detector: LanguageDetector | None = None,
     language_context: ConversationLanguageContextManager | None = None,
+    memory_manager: UnifiedConversationMemoryManager | None = None,
 ) -> AgentOrchestrationService:
     """Construct standalone or app-shared LangGraph AgentOrchestrationService."""
     cfg = settings or get_settings()
@@ -373,6 +392,7 @@ def build_agent_service(
         language_registry=reg,
         language_detector=det,
         language_context=ctx,
+        memory_manager=memory_manager,
     )
 
 

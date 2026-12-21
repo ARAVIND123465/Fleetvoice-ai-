@@ -126,6 +126,9 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 | `POST /api/v1/ai/agents/run` | LangGraph agent turn | Executes stateful workflow planning, safety, entities & human-approval gate |
 | `GET /api/v1/ai/agents/runs/{run_id}` | Agent run lookup | Returns sanitized operational status strictly to owning `session_id` |
 | `POST /api/v1/ai/agents/sessions/{session_id}/reset` | Reset agent thread | Erases temporary checkpoints & history cleanly for one session |
+| `GET /api/v1/ai/sessions/{session_id}/memory` | Inspect session memory | Returns sanitized messages, confirmed entities & workflow state (`X-Session-ID` required) |
+| `GET /api/v1/ai/sessions/{session_id}/memory/stats` | Session token telemetry | Returns context token estimate, summary state & active workflow counts |
+| `DELETE /api/v1/ai/sessions/{session_id}/memory` | Reset session memory | Clears messages, entities, summaries & LangGraph checkpoints atomically |
 | `GET /api/v1/demo/status` | Public demo capability check | Reports sanitized public demo config & limits (strictly disabled by default) |
 | `POST /api/v1/demo/sessions` | Create public demo session | Validates Origin, daily/IP caps, and mints short-lived HMAC `X-Demo-Token` |
 | `PATCH /api/v1/demo/sessions/{session_id}/language` | Demo language switch | Switches `auto` / EN / TA / HI / KN cleanly inside an active demo session |

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FRONTEND_ENV } from '@/config/env';
 import {
+  fetchSessionMemoryStats,
+  resetSessionMemory,
+  type SessionMemoryStatsSnapshot,
+} from '../services/memoryApi';
+import {
   converseWithVoiceBackend,
   fetchVoiceBackendHealth,
   fetchVoiceProfiles,
@@ -66,6 +71,7 @@ export interface UseVoiceConversationReturn {
   messages: ReadonlyArray<VoiceTranscriptEntry>;
   lastLatencies: VoicePipelineLatencies | null;
   agentStatus: AgentOperationalMetadata | null;
+  memoryStats: SessionMemoryStatsSnapshot | null;
   error: VoiceErrorInfo | null;
   mic: ReturnType<typeof useMicrophone>;
   recorder: ReturnType<typeof useAudioRecorder>;
@@ -82,6 +88,7 @@ export interface UseVoiceConversationReturn {
   sendTextMessage: (text: string) => Promise<void>;
   retryAudioForMessage: (messageId: string) => Promise<void>;
   playMessageAudio: (entry: VoiceTranscriptEntry) => Promise<void>;
+  refreshMemoryStats: () => Promise<void>;
   resetConversation: () => Promise<void>;
   endConversation: () => Promise<void>;
   clearError: () => void;
@@ -103,6 +110,7 @@ export function useVoiceConversation(options?: {
   const [messages, setMessages] = useState<VoiceTranscriptEntry[]>([]);
   const [lastLatencies, setLastLatencies] = useState<VoicePipelineLatencies | null>(null);
   const [agentStatus, setAgentStatus] = useState<AgentOperationalMetadata | null>(null);
+  const [memoryStats, setMemoryStats] = useState<SessionMemoryStatsSnapshot | null>(null);
   const [error, setError] = useState<VoiceErrorInfo | null>(null);
 
   const langState = useConversationLanguage({
@@ -234,6 +242,13 @@ export function useVoiceConversation(options?: {
         setLastLatencies(res.latencies);
         setAgentStatus(res.agent ?? null);
         applyMetadata(res.multilingual);
+        if (res.session_id) {
+          void fetchSessionMemoryStats({ sessionId: res.session_id, baseUrl: apiBaseUrl }).then(
+            (snap) => {
+              if (snap) setMemoryStats(snap);
+            },
+          );
+        }
 
         const resolvedRespLang = res.multilingual?.response_language ?? res.language;
         const resolvedUserLang = res.multilingual?.detected_language ?? res.language;
@@ -592,6 +607,13 @@ export function useVoiceConversation(options?: {
     [apiBaseUrl, messages, mic.hasActiveStream, playback, voiceProfile],
   );
 
+  const refreshMemoryStats = useCallback(async (): Promise<void> => {
+    const sid = sessionIdRef.current;
+    if (!sid) return;
+    const snap = await fetchSessionMemoryStats({ sessionId: sid, baseUrl: apiBaseUrl });
+    if (snap) setMemoryStats(snap);
+  }, [apiBaseUrl]);
+
   const resetConversation = useCallback(async (): Promise<void> => {
     cancelPendingRequest();
     recorder.cancelRecording();
@@ -603,6 +625,7 @@ export function useVoiceConversation(options?: {
     setMessages([]);
     setLastLatencies(null);
     setAgentStatus(null);
+    setMemoryStats(null);
     setError(null);
     resetLanguageState();
     mic.clearError();
@@ -610,6 +633,7 @@ export function useVoiceConversation(options?: {
     playback.clearError();
 
     if (oldSessionId) {
+      await resetSessionMemory({ sessionId: oldSessionId, baseUrl: apiBaseUrl });
       await resetVoiceSession(oldSessionId, { baseUrl: apiBaseUrl });
     }
     setConversationState(mic.hasActiveStream ? 'ready' : 'idle');
@@ -667,6 +691,7 @@ export function useVoiceConversation(options?: {
     messages,
     lastLatencies,
     agentStatus,
+    memoryStats,
     error: error ?? mic.error ?? recorder.error ?? playback.error,
     mic,
     recorder,
@@ -683,6 +708,7 @@ export function useVoiceConversation(options?: {
     sendTextMessage,
     retryAudioForMessage,
     playMessageAudio,
+    refreshMemoryStats,
     resetConversation,
     endConversation,
     clearError,

@@ -22,6 +22,7 @@ from app.ai.language.context_manager import ConversationLanguageContextManager
 from app.ai.language.detector import LanguageDetector
 from app.ai.language.language_registry import LanguageRegistry
 from app.ai.llm.base import BaseLLMProvider
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.memory.session_store import InMemoryConversationStore
 from app.schemas.agent import SafetyStatus, WorkflowType
 
@@ -72,6 +73,7 @@ def build_logistics_agent_graph(
     language_context: ConversationLanguageContextManager,
     switch_confirmation: bool = True,
     checkpointer=None,
+    memory_manager: UnifiedConversationMemoryManager | None = None,
 ):
     """Compile the modular LangGraph logistics workflow DAG with optional InMemorySaver."""
     builder: StateGraph = StateGraph(AgentState)
@@ -96,8 +98,14 @@ def build_logistics_agent_graph(
         "intent_classifier",
         build_intent_classifier_node(provider=provider),
     )
-    builder.add_node("entity_extractor", build_entity_extractor_node())
-    builder.add_node("workflow_router", build_workflow_router_node())
+    builder.add_node(
+        "entity_extractor",
+        build_entity_extractor_node(memory_manager=memory_manager),
+    )
+    builder.add_node(
+        "workflow_router",
+        build_workflow_router_node(memory_manager=memory_manager),
+    )
 
     # Modular workflow branches registered deterministically
     builder.add_node("workflow_breakdown", WORKFLOW_HANDLERS[WorkflowType.BREAKDOWN])
@@ -128,6 +136,7 @@ def build_logistics_agent_graph(
             provider=provider,
             memory_store=memory_store,
             language_registry=language_registry,
+            memory_manager=memory_manager,
         ),
     )
     builder.add_node("error_handler", build_error_handler_node())

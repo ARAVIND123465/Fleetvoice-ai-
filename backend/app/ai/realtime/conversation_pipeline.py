@@ -107,6 +107,12 @@ class RealtimeConversationPipeline:
         was_cancelled = False
         agent_payload: dict[str, Any] | None = None
         already_persisted_by_agent = False
+        mem_mgr = (
+            self._agent_service.memory_manager
+            if self._agent_service is not None
+            else getattr(self._chat_service, "_memory_manager", None)
+        )
+        spoken_reply = ""
 
         try:
             if self._settings.AGENT_ENGINE_ENABLED and self._agent_service is not None:
@@ -330,7 +336,20 @@ class RealtimeConversationPipeline:
                     },
                 )
                 if not already_persisted_by_agent:
-                    memory.append_turn(conversation_session_id, transcript, spoken_reply)
+                    memory.append_turn(
+                        conversation_session_id,
+                        transcript,
+                        spoken_reply,
+                        language=language_bcp47,
+                        turn_id=turn_id,
+                        delivery_status="delivered_audio",
+                    )
+                elif mem_mgr is not None:
+                    mem_mgr.mark_audio_delivered(
+                        session_id=conversation_session_id,
+                        scope=self._agent_scope,
+                        turn_id=turn_id,
+                    )
                 turn_manager.mark_turn_committed_text(transcript)
                 if self._on_turn_recorded is not None:
                     self._on_turn_recorded(
@@ -341,13 +360,23 @@ class RealtimeConversationPipeline:
 
             except asyncio.CancelledError:
                 was_cancelled = True
-                # Persist interrupted state cleanly so future LLM turns know user interrupted!
-                partial_spoken = "".join(full_reply_parts).strip()
-                if partial_spoken:
+                # Mark interrupted delivery state so future turns know audio was cut short
+                partial_spoken = "".join(full_reply_parts).strip() or spoken_reply
+                if already_persisted_by_agent and mem_mgr is not None:
+                    mem_mgr.mark_delivery_interrupted(
+                        session_id=conversation_session_id,
+                        scope=self._agent_scope,
+                        turn_id=turn_id,
+                        partial_text=partial_spoken,
+                    )
+                elif partial_spoken:
                     memory.append_turn(
                         conversation_session_id,
                         transcript,
                         f"{partial_spoken} [interrupted before full audio playback]",
+                        language=language_bcp47,
+                        turn_id=turn_id,
+                        delivery_status="partial_interrupted",
                     )
                 if self._on_turn_recorded is not None:
                     self._on_turn_recorded(

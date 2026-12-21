@@ -237,3 +237,26 @@ class GeminiLLMProvider(BaseLLMProvider):
         finally:
             if async_stream is not None and hasattr(async_stream, "aclose"):
                 await async_stream.aclose()
+
+    def count_tokens(
+        self,
+        *,
+        system_instruction: str,
+        user_message: str,
+        history: Sequence[LLMMessage],
+    ) -> int | None:
+        """Measure token count via Gemini count_tokens API when client configured; else None."""
+        if not self._api_key or not self._model:
+            return None
+        try:
+            client = self._get_client()
+            contents = self._build_contents(history, user_message)
+            res = client.models.count_tokens(
+                model=self._model,
+                contents=contents,
+                config=types.CountTokensConfig(system_instruction=system_instruction),
+            )
+            total = getattr(res, "total_tokens", None)
+            return int(total) if isinstance(total, int) and total >= 0 else None
+        except Exception:
+            return None

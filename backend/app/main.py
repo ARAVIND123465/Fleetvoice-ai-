@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.ai.agents.service import AgentOrchestrationService
 from app.ai.demo.service import PublicVoiceDemoService, build_public_demo_service
 from app.ai.llm.service import build_chat_service
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.realtime.session_manager import (
     RealtimeSessionManager,
     build_realtime_session_manager,
@@ -77,6 +78,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         },
     )
     chat_service = build_chat_service(settings)
+    memory_manager = UnifiedConversationMemoryManager(
+        settings=settings,
+        store=chat_service.memory_store,
+        llm_provider=chat_service.provider,
+    )
+    chat_service._memory_manager = memory_manager
     agent_service = AgentOrchestrationService(
         settings=settings,
         provider=chat_service.provider,
@@ -84,11 +91,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         language_registry=chat_service.language_registry,
         language_detector=chat_service.language_detector,
         language_context=chat_service.language_context,
+        memory_manager=memory_manager,
     )
     speech_service = build_speech_service(settings, chat_service=chat_service)
     tts_service = build_tts_service(settings)
     application.state.settings = settings
     application.state.chat_service = chat_service
+    application.state.memory_manager = memory_manager
     application.state.agent_service = agent_service
     application.state.speech_service = speech_service
     application.state.tts_service = tts_service
@@ -113,7 +122,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         allow_origins=combined_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Demo-Token"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Request-ID",
+            "X-Demo-Token",
+            "X-Session-ID",
+        ],
         expose_headers=[
             "X-Request-ID",
             "X-Audio-Format",

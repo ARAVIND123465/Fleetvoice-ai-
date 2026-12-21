@@ -19,6 +19,7 @@ import { ConnectionStatus } from './ConnectionStatus';
 import { InterruptButton } from './InterruptButton';
 import { LanguageSelector } from './LanguageSelector';
 import { LiveTranscript } from './LiveTranscript';
+import { MemoryStatsPanel } from './MemoryStatsPanel';
 import { VoiceError } from './VoiceError';
 
 interface RealtimeVoiceConversationProps {
@@ -54,6 +55,7 @@ export function RealtimeVoiceConversation({
     latencies,
     usage,
     agentStatus,
+    memoryStats,
     reconnectAttempts,
     maxReconnectAttempts,
     error,
@@ -70,6 +72,7 @@ export function RealtimeVoiceConversation({
     changeLanguage,
     confirmDetectedLanguage,
     changeVoiceProfile,
+    refreshMemoryStats,
     resetSession,
     endSession,
     setVolume,
@@ -358,6 +361,16 @@ export function RealtimeVoiceConversation({
           </div>
 
           <AgentOperationalPanel agent={agentStatus} />
+
+          <MemoryStatsPanel
+            sessionId={realtimeSessionId}
+            stats={memoryStats}
+            localMessageCount={entries.length}
+            currentLanguage={language}
+            activeWorkflow={agentStatus?.workflow ?? null}
+            onRefreshStats={() => void refreshMemoryStats()}
+            onConfirmResetMemory={resetSession}
+          />
         </div>
       </div>
     </section>

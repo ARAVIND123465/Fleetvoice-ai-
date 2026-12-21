@@ -20,6 +20,7 @@ from app.ai.language.voice_router import VoiceRoutingService
 from app.ai.llm.base import BaseLLMProvider
 from app.ai.llm.gemini_provider import GeminiLLMProvider
 from app.ai.llm.service import LogisticsChatService, SlidingWindowRateLimiter
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.memory.session_store import InMemoryConversationStore
 from app.ai.prompts.public_demo_prompt import build_public_demo_system_prompt
 from app.ai.realtime.connection_manager import RealtimeConnectionManager
@@ -81,9 +82,16 @@ class PublicVoiceDemoService:
     ) -> None:
         self._settings = settings
         self._memory = InMemoryConversationStore(
-            max_messages_per_session=max(20, settings.DEMO_MAX_TURNS * 3),
-            ttl_seconds=max(settings.DEMO_MAX_SESSION_SECONDS + 120, 300),
+            max_messages_per_session=max(settings.DEMO_MAX_TURNS * 2, 12),
+            ttl_seconds=settings.DEMO_MAX_SESSION_SECONDS + 120,
             max_active_sessions=max(settings.DEMO_DAILY_SESSION_LIMIT, 50),
+            demo_ttl_seconds=settings.DEMO_MAX_SESSION_SECONDS + 120,
+            demo_max_turns=settings.DEMO_MAX_TURNS,
+        )
+        self._memory_manager = UnifiedConversationMemoryManager(
+            settings=settings,
+            store=self._memory,
+            llm_provider=llm_provider,
         )
         self._lang_registry = LanguageRegistry(settings)
         self._lang_detector = LanguageDetector(
@@ -107,6 +115,7 @@ class PublicVoiceDemoService:
             language_context=self._lang_context,
             switch_confirmation=settings.LANGUAGE_SWITCH_CONFIRMATION,
             prompt_builder=build_public_demo_system_prompt,
+            memory_manager=self._memory_manager,
         )
         # Restricted public-demo agent instance sharing ONLY demo memory & public_demo scope
         self._agent_service = AgentOrchestrationService(
@@ -116,6 +125,7 @@ class PublicVoiceDemoService:
             language_registry=self._lang_registry,
             language_detector=self._lang_detector,
             language_context=self._lang_context,
+            memory_manager=self._memory_manager,
             rate_limiter=SlidingWindowRateLimiter(
                 max_requests=max(settings.DEMO_MAX_TURNS * 4, 20),
                 window_seconds=60,
@@ -309,7 +319,7 @@ class PublicVoiceDemoService:
             origin=(origin or "").strip().rstrip("/"),
             client_host=client_host,
         )
-        self._memory.ensure_session(record.session_id)
+        self._memory.ensure_session(record.session_id, scope="public_demo")
         self._lang_context.init_or_get(
             record.session_id,
             initial_language=norm_lang,
@@ -729,6 +739,11 @@ class PublicVoiceDemoService:
                 language_preference=resolved_bcp47,
                 language_mode=voice_reply_meta.language_mode if voice_reply_meta else None,
             )
+            if audio_available:
+                self._memory_manager.mark_audio_delivered(
+                    session_id=session_id,
+                    scope="public_demo",
+                )
 
             multilingual_meta = voice_reply_meta
             if multilingual_meta is not None:

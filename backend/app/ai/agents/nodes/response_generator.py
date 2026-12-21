@@ -14,6 +14,7 @@ from app.ai.language.response_validator import (
     verify_identifiers_preserved,
 )
 from app.ai.llm.base import BaseLLMProvider, LLMMessage
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 from app.ai.memory.session_store import InMemoryConversationStore
 from app.core.exceptions import AppAPIError
 from app.schemas.agent import ApprovalStatus, SafetyStatus, WorkflowStatus
@@ -43,11 +44,13 @@ def build_response_generator_node(
     provider: BaseLLMProvider,
     memory_store: InMemoryConversationStore,
     language_registry: LanguageRegistry,
+    memory_manager: UnifiedConversationMemoryManager | None = None,
 ) -> Callable[[AgentState], dict[str, Any]]:
     """Produce final policy-validated multilingual response and update bounded memory."""
 
     def response_generator_node(state: AgentState) -> dict[str, Any]:
         session_id = str(state["session_id"])
+        scope = state.get("trusted_scope", "internal")
         user_text = str(state.get("user_input", ""))
         lang_bcp47 = str(state.get("trusted_response_language") or "en-IN")
         next_step = int(state.get("step_count", 0)) + 1
@@ -85,7 +88,7 @@ def build_response_generator_node(
             approval_required=bool(state.get("approval_required", False)),
             safety_status=str(state.get("safety_status", SafetyStatus.SAFE.value)),
             safety_reason=state.get("trusted_safety_reason"),
-            public_demo_restricted=state.get("trusted_scope") == "public_demo",
+            public_demo_restricted=scope == "public_demo",
             unsupported_language_requested=state.get("trusted_unsupported_language"),
             confirmation_language=(
                 state.get("detected_language")
@@ -95,9 +98,28 @@ def build_response_generator_node(
             follow_up_question_hint=state.get("trusted_error_message"),
         )
 
+        if memory_manager is not None and memory_manager.config.enabled:
+            ctx_pkg = memory_manager.prepare_turn_context(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                user_text=user_text,
+                trusted_system_instruction=prompt,
+                allow_provider_token_count=True,
+            )
+            effective_prompt = ctx_pkg["trusted_system_instruction"]
+            history = [
+                LLMMessage(
+                    role="model" if m["role"] == "model" else "user",
+                    content=m["content"],
+                )
+                for m in ctx_pkg["history_messages"]
+            ]
+        else:
+            effective_prompt = prompt
+
         try:
             llm_res = provider.generate_reply(
-                system_instruction=prompt,
+                system_instruction=effective_prompt,
                 user_message=user_text,
                 history=history,
             )
@@ -129,7 +151,6 @@ def build_response_generator_node(
             assistant_reply=validated.response_text,
         )
 
-        memory_store.append_turn(session_id, user_text, validated.response_text)
         merged_usage = dict(state.get("trusted_llm_usage") or {})
         if llm_res.usage is not None:
             merged_usage = {
@@ -140,6 +161,34 @@ def build_response_generator_node(
                 "total_tokens": (merged_usage.get("total_tokens") or 0)
                 + (llm_res.usage.total_tokens or 0),
             }
+
+        if memory_manager is not None and memory_manager.config.enabled:
+            memory_manager.sync_post_turn(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                intent=str(state.get("intent") or "GENERAL_LOGISTICS_QUERY"),
+                workflow=str(state.get("selected_workflow") or "general_assistant"),
+                workflow_status=str(state.get("workflow_status") or "completed"),
+                missing_information=list(state.get("missing_information") or []),
+                proposed_actions=list(state.get("proposed_actions") or []),
+                response_text=validated.response_text,
+                response_language=validated.response_language,
+                language_mode=(
+                    "auto" if state.get("trusted_selection_mode") == "auto" else "manual"
+                ),
+                detected_language=detected_lang,
+                turn_id=state.get("run_id"),
+                delivery_status="generated",
+                provider_tokens_used=(merged_usage.get("total_tokens") if merged_usage else None),
+            )
+        else:
+            memory_store.append_turn(
+                session_id,
+                user_text,
+                validated.response_text,
+                language=validated.response_language,
+                turn_id=state.get("run_id"),
+            )
 
         # Normalize final display language while preserving BCP-47 in trusted field
         _ = BCP47_TO_GEMINI_LANGUAGE.get(validated.response_language, "English")

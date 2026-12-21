@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -161,6 +161,19 @@ class Settings(BaseSettings):
     AGENT_MAX_ACTIVE_RUNS: int = Field(default=200, ge=10, le=5000)
     AGENT_SESSION_TTL_SECONDS: int = Field(default=1800, ge=60, le=86400)
 
+    # Advanced Conversation Memory & Context Management (in-process only; no DB in Task 09)
+    MEMORY_ENABLED: bool = True
+    MEMORY_MAX_RECENT_MESSAGES: int = Field(default=12, ge=2, le=100)
+    MEMORY_MAX_CONTEXT_TOKENS: int = Field(default=6000, ge=500, le=32000)
+    MEMORY_SUMMARY_MAX_TOKENS: int = Field(default=500, ge=100, le=4000)
+    MEMORY_SUMMARY_TRIGGER_TOKENS: int = Field(default=4000, ge=200, le=28000)
+    MEMORY_SESSION_TTL_SECONDS: int = Field(default=1800, ge=60, le=86400)
+    MEMORY_MAX_SESSIONS: int = Field(default=100, ge=10, le=5000)
+    MEMORY_MAX_ENTITIES_PER_SESSION: int = Field(default=50, ge=5, le=500)
+    MEMORY_MAX_MESSAGE_CHARACTERS: int = Field(default=4000, ge=200, le=20000)
+    MEMORY_SUMMARIZATION_ENABLED: bool = True
+    MEMORY_PERSISTENCE_ENABLED: bool = False
+
     @field_validator("API_V1_PREFIX")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
@@ -214,6 +227,19 @@ class Settings(BaseSettings):
         else:
             raise ValueError("SUPPORTED_LANGUAGES must be a list or comma-separated string.")
         return list(dict.fromkeys(items)) or ["en-IN"]
+
+    @model_validator(mode="after")
+    def validate_memory_budgets(self) -> "Settings":
+        """Ensure summary trigger and summary budget stay coherently within context budget."""
+        if self.MEMORY_SUMMARY_TRIGGER_TOKENS > self.MEMORY_MAX_CONTEXT_TOKENS:
+            raise ValueError(
+                "MEMORY_SUMMARY_TRIGGER_TOKENS must not exceed MEMORY_MAX_CONTEXT_TOKENS."
+            )
+        if self.MEMORY_SUMMARY_MAX_TOKENS >= self.MEMORY_MAX_CONTEXT_TOKENS:
+            raise ValueError(
+                "MEMORY_SUMMARY_MAX_TOKENS must be smaller than MEMORY_MAX_CONTEXT_TOKENS."
+            )
+        return self
 
     @property
     def docs_enabled(self) -> bool:

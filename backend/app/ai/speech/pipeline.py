@@ -236,6 +236,12 @@ class VoiceConversationPipeline:
             audio_available = True
             tts_provider = synth.provider
             resolved_profile = synth.profile_id
+            if self._agent_service is not None and agent_meta is not None:
+                self._agent_service.memory_manager.mark_audio_delivered(
+                    session_id=reply_session_id,
+                    scope="internal",
+                    turn_id=agent_meta.run_id,
+                )
         except AppAPIError as tts_exc:
             if text_normalization_ms == 0:
                 text_normalization_ms = max(1, round((time.perf_counter() - norm_start) * 1000))

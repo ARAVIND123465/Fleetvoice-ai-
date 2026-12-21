@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  fetchSessionMemoryStats,
+  resetSessionMemory,
+  type SessionMemoryStatsSnapshot,
+} from '../services/memoryApi';
+import {
   fetchRealtimeStatus,
   RealtimeWebSocketClient,
   requestRealtimeToken,
@@ -54,6 +59,7 @@ export interface UseRealtimeVoiceReturn {
   latencies: RealtimeLatencySnapshot;
   usage: RealtimeUsageSnapshot;
   agentStatus: AgentOperationalMetadata | null;
+  memoryStats: SessionMemoryStatsSnapshot | null;
   reconnectAttempts: number;
   maxReconnectAttempts: number;
   error: VoiceErrorInfo | null;
@@ -70,6 +76,7 @@ export interface UseRealtimeVoiceReturn {
   changeLanguage: (lang: SelectableLanguageCode) => void;
   confirmDetectedLanguage: (lang: VoiceLanguageCode) => void;
   changeVoiceProfile: (profileId: string) => void;
+  refreshMemoryStats: () => Promise<void>;
   resetSession: () => void;
   endSession: () => void;
   setVolume: (v: number) => void;
@@ -104,6 +111,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
   const [streamingAssistantText, setStreamingAssistantText] = useState<string>('');
   const [entries, setEntries] = useState<RealtimeTranscriptEntry[]>([]);
   const [agentStatus, setAgentStatus] = useState<AgentOperationalMetadata | null>(null);
+  const [memoryStats, setMemoryStats] = useState<SessionMemoryStatsSnapshot | null>(null);
   const [reconnectAttempts, setReconnectAttempts] = useState<number>(0);
   const [error, setError] = useState<VoiceErrorInfo | null>(null);
 
@@ -578,17 +586,28 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     clientRef.current?.sendJson({ type: 'session.configure', voice_profile: profileId });
   }, []);
 
+  const refreshMemoryStats = useCallback(async (): Promise<void> => {
+    const sid = realtimeSessionId;
+    if (!sid) return;
+    const snap = await fetchSessionMemoryStats({ sessionId: sid, baseUrl: apiBaseUrl });
+    if (snap) setMemoryStats(snap);
+  }, [apiBaseUrl, realtimeSessionId]);
+
   const resetSession = useCallback((): void => {
     streamingAudio.cancelAndClear();
     setPartialUserText('');
     setStreamingAssistantText('');
     setEntries([]);
     setAgentStatus(null);
+    setMemoryStats(null);
     setError(null);
     resetLanguageState();
     cancelledTurnsRef.current.clear();
     clientRef.current?.sendJson({ type: 'session.reset' });
-  }, [resetLanguageState, streamingAudio]);
+    if (realtimeSessionId) {
+      void resetSessionMemory({ sessionId: realtimeSessionId, baseUrl: apiBaseUrl });
+    }
+  }, [apiBaseUrl, realtimeSessionId, resetLanguageState, streamingAudio]);
 
   const endSession = useCallback((): void => {
     manualCloseRef.current = true;
@@ -640,6 +659,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     latencies,
     usage,
     agentStatus,
+    memoryStats,
     reconnectAttempts,
     maxReconnectAttempts: MAX_RECONNECT_ATTEMPTS,
     error: error ?? mic.error,
@@ -656,6 +676,7 @@ export function useRealtimeVoice(options?: { apiBaseUrl?: string }): UseRealtime
     changeLanguage,
     confirmDetectedLanguage,
     changeVoiceProfile,
+    refreshMemoryStats,
     resetSession,
     endSession,
     setVolume: streamingAudio.setVolume,

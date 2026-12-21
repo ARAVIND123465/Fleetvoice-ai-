@@ -6,6 +6,7 @@ import { AgentOperationalPanel } from './AgentOperationalPanel';
 import { AudioVisualizer } from './AudioVisualizer';
 import { ConversationTranscript } from './ConversationTranscript';
 import { LanguageSelector } from './LanguageSelector';
+import { MemoryStatsPanel } from './MemoryStatsPanel';
 import { MicrophoneButton } from './MicrophoneButton';
 import { VoiceControls } from './VoiceControls';
 import { VoiceError } from './VoiceError';
@@ -39,6 +40,7 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
     messages,
     lastLatencies,
     agentStatus,
+    memoryStats,
     error,
     mic,
     recorder,
@@ -55,6 +57,7 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
     sendTextMessage,
     retryAudioForMessage,
     playMessageAudio,
+    refreshMemoryStats,
     resetConversation,
     endConversation,
     clearError,
@@ -256,6 +259,16 @@ export function VoiceConversation({ apiBaseUrl }: VoiceConversationProps): JSX.E
           </div>
 
           <AgentOperationalPanel agent={agentStatus} />
+
+          <MemoryStatsPanel
+            sessionId={sessionId}
+            stats={memoryStats}
+            localMessageCount={messages.length}
+            currentLanguage={language}
+            activeWorkflow={agentStatus?.workflow ?? null}
+            onRefreshStats={() => void refreshMemoryStats()}
+            onConfirmResetMemory={() => void resetConversation()}
+          />
 
           {/* Text Chat Fallback when mic unavailable or format unsupported */}
           <form onSubmit={(e) => void handleTextSubmit(e)} className="flex gap-2">

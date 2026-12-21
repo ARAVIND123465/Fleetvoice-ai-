@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentOperationalPanel } from '@/features/voice-ai/components/AgentOperationalPanel';
+import { MemoryStatsPanel } from '@/features/voice-ai/components/MemoryStatsPanel';
 import { VoiceConversation } from '@/features/voice-ai/components/VoiceConversation';
 
 describe('AI Task 08 — Internal Voice AI Lab Sanitized Agent Panel', () => {
@@ -55,6 +56,12 @@ describe('AI Task 08 — Internal Voice AI Lab Sanitized Agent Panel', () => {
 
   it('displays sanitized LangGraph status after /api/v1/ai/speech/converse turn when backend returns agent metadata', async () => {
     const user = userEvent.setup();
+
+    let perfNowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => {
+      perfNowMs += 1500;
+      return perfNowMs;
+    });
 
     class FakeMediaRecorder {
       static isTypeSupported = vi.fn((mime: string) => mime.includes('webm'));
@@ -204,5 +211,53 @@ describe('AI Task 08 — Internal Voice AI Lab Sanitized Agent Panel', () => {
       expect(screen.getByText('CREATE_INCIDENT')).toBeInTheDocument();
       expect(screen.getByText(/Approval Required/i)).toBeInTheDocument();
     });
+  });
+
+  it('displays Session Memory stats panel and requires explicit confirmation before clearing memory', async () => {
+    const user = userEvent.setup();
+    const onConfirmReset = vi.fn();
+
+    render(
+      <MemoryStatsPanel
+        sessionId="sess_mem_ui_1"
+        stats={{
+          session_id: 'sess_mem_ui_1',
+          recent_message_count: 8,
+          confirmed_entity_count: 3,
+          unconfirmed_entity_count: 0,
+          estimated_context_tokens: 412,
+          token_count_source: 'estimated',
+          actual_provider_tokens_total: 290,
+          summary_available: true,
+          summarization_count: 1,
+          last_summarization_latency_ms: 14,
+          estimated_tokens_saved: 180,
+          last_context_build_latency_ms: 3,
+          active_workflow: 'breakdown',
+          workflow_status: 'collecting_info',
+          language_preference: 'ta-IN',
+          expires_at_epoch: Math.floor(Date.now() / 1000) + 1800,
+          active_sessions_total: 1,
+          cleanup_eviction_count: 0,
+          persistence_enabled: false,
+        }}
+        localMessageCount={8}
+        currentLanguage="ta-IN"
+        activeWorkflow="breakdown"
+        onConfirmResetMemory={onConfirmReset}
+      />,
+    );
+
+    expect(screen.getByText('8')).toBeInTheDocument();
+    expect(screen.getByText('breakdown')).toBeInTheDocument();
+    expect(screen.getByText(/412 \(estimated\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
+
+    // Clicking Reset Memory shows Confirm Clear instead of resetting immediately
+    await user.click(screen.getByRole('button', { name: /reset memory/i }));
+    expect(onConfirmReset).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /confirm clear/i }));
+    expect(onConfirmReset).toHaveBeenCalledTimes(1);
   });
 });

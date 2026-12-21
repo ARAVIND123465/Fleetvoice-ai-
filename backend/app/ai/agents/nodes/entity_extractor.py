@@ -5,6 +5,8 @@ from collections.abc import Callable
 from typing import Any
 
 from app.ai.agents.state import AgentState
+from app.ai.memory.entity_memory import is_explicit_correction
+from app.ai.memory.manager import UnifiedConversationMemoryManager
 
 _VEHICLE_ID_RE = re.compile(
     r"\b([A-Z]{2}[-\s]?\d{1,2}[-\s]?[A-Z]{1,3}[-\s]?\d{3,4}|TRK[-_]?\d{2,6})\b",
@@ -101,8 +103,11 @@ def extract_deterministic_entities(user_text: str, existing: dict[str, Any]) -> 
     return merged
 
 
-def build_entity_extractor_node() -> Callable[[AgentState], dict[str, Any]]:
-    """Refine extracted entities deterministically and preserve identifiers verbatim."""
+def build_entity_extractor_node(
+    *,
+    memory_manager: UnifiedConversationMemoryManager | None = None,
+) -> Callable[[AgentState], dict[str, Any]]:
+    """Refine extracted entities deterministically & apply confirmed corrections cleanly."""
 
     def entity_extractor_node(state: AgentState) -> dict[str, Any]:
         user_text = str(state.get("user_input", ""))
@@ -110,10 +115,43 @@ def build_entity_extractor_node() -> Callable[[AgentState], dict[str, Any]]:
         enriched = extract_deterministic_entities(user_text, llm_entities)
         next_step = int(state.get("step_count", 0)) + 1
 
-        # Remove PII fields if irrelevant to active intent
-        return {
+        # Explicitly preserve regex-verified IDs on user corrections (overwrite stale value!)
+        if is_explicit_correction(user_text):
+            fresh = extract_deterministic_entities(user_text, {})
+            for key in ("vehicle_id", "shipment_id", "location", "delay_duration"):
+                if key in fresh and fresh[key]:
+                    enriched[key] = fresh[key]
+
+        updates: dict[str, Any] = {
             "extracted_entities": enriched,
             "step_count": next_step,
         }
+        if memory_manager is not None and memory_manager.config.enabled:
+            session_id = str(state["session_id"])
+            scope = state.get("trusted_scope", "internal")
+            corrected_fields, _, _ = memory_manager.record_user_turn_entities(
+                session_id=session_id,
+                scope=scope,  # type: ignore[arg-type]
+                user_text=user_text,
+                validated_entities=enriched,
+                turn_id=state.get("run_id"),
+                language=str(state.get("trusted_response_language") or "en-IN"),
+                intent=str(state.get("intent") or "UNKNOWN"),
+            )
+            if corrected_fields:
+                # Sync corrected facts cleanly into collected_information & invalidate stale drafts
+                merged_collected = dict(state.get("collected_information") or {})
+                for field in corrected_fields:
+                    orig_key = (
+                        "incident_description"
+                        if field == "breakdown_description"
+                        else ("safety_confirmed" if field == "safety_confirmation" else field)
+                    )
+                    if orig_key in enriched:
+                        merged_collected[orig_key] = enriched[orig_key]
+                updates["collected_information"] = merged_collected
+                updates["proposed_actions"] = []
+
+        return updates
 
     return entity_extractor_node

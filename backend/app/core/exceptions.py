@@ -758,6 +758,62 @@ class AgentExecutionError(AppAPIError):
         )
 
 
+class MemoryDisabledError(AppAPIError):
+    """HTTP 403 error raised when memory subsystem endpoints are called while disabled."""
+
+    def __init__(
+        self,
+        message: str = "Advanced conversation memory is disabled on this server.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="MEMORY_DISABLED",
+            message=message,
+        )
+
+
+class MemorySessionNotFoundError(AppAPIError):
+    """HTTP 404 error raised when requested session memory is missing or expired."""
+
+    def __init__(
+        self,
+        message: str = "Session memory was not found or has already expired.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="MEMORY_SESSION_NOT_FOUND",
+            message=message,
+        )
+
+
+class MemoryUnauthorizedError(AppAPIError):
+    """HTTP 403 error raised for cross-session or restricted public-demo memory inspection."""
+
+    def __init__(
+        self,
+        message: str = "Not authorized to inspect or mutate this session memory.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="MEMORY_SESSION_UNAUTHORIZED",
+            message=message,
+        )
+
+
+class MemoryValidationError(AppAPIError):
+    """HTTP 422 error raised when memory inputs fail sanitization or schema bounds."""
+
+    def __init__(
+        self,
+        message: str = "Memory payload failed validation rules.",
+    ) -> None:
+        super().__init__(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="MEMORY_VALIDATION_ERROR",
+            message=message,
+        )
+
+
 def _resolve_request_id(request: Request) -> str:
     req_id = getattr(request.state, "request_id", None)
     if isinstance(req_id, str) and req_id:

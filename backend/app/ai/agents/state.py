@@ -17,11 +17,17 @@ def merge_entity_dicts(
     existing: dict[str, Any] | None,
     incoming: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Preserve prior non-null session entities across turns while accepting updates."""
+    """Preserve prior non-null entities across turns, or replace cleanly on switch/reset."""
+    if incoming and incoming.get("__replace__") is True:
+        return {
+            key: value
+            for key, value in incoming.items()
+            if key != "__replace__" and value is not None and value != ""
+        }
     merged: dict[str, Any] = dict(existing or {})
     if incoming:
         for key, value in incoming.items():
-            if value is not None and value != "":
+            if key != "__replace__" and value is not None and value != "":
                 merged[key] = value
     return merged
 
