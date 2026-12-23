@@ -174,6 +174,24 @@ class Settings(BaseSettings):
     MEMORY_SUMMARIZATION_ENABLED: bool = True
     MEMORY_PERSISTENCE_ENABLED: bool = False
 
+    # Human-in-the-Loop Approval & Escalation System (simulation-only; no real dispatch)
+    HUMAN_APPROVAL_ENABLED: bool = True
+    APPROVAL_EXECUTION_MODE: Literal["simulation"] = "simulation"
+    APPROVAL_DEFAULT_TTL_SECONDS: int = Field(default=900, ge=30, le=86400)
+    APPROVAL_MAX_PENDING_PER_SESSION: int = Field(default=10, ge=1, le=100)
+    APPROVAL_MAX_CONCURRENT_EXECUTIONS: int = Field(default=2, ge=1, le=20)
+    APPROVAL_ESCALATION_ENABLED: bool = True
+    APPROVAL_ESCALATION_AFTER_SECONDS: int = Field(default=300, ge=10, le=86400)
+    APPROVAL_AUTO_APPROVE_ENABLED: bool = False
+    APPROVAL_EXTERNAL_EXECUTION_ENABLED: bool = False
+    APPROVAL_AUDIT_ENABLED: bool = True
+    APPROVAL_REQUIRE_REJECTION_REASON: bool = True
+    APPROVAL_REQUIRE_REVISION_REASON: bool = True
+    APPROVAL_DEV_REVIEWER_SECRET: str = Field(default="", repr=False)
+    APPROVAL_DEV_REVIEWER_TTL_SECONDS: int = Field(default=1800, ge=60, le=14400)
+    APPROVAL_MAX_AUDIT_EVENTS: int = Field(default=1000, ge=50, le=20000)
+    APPROVAL_MAX_NOTIFICATIONS: int = Field(default=500, ge=50, le=10000)
+
     @field_validator("API_V1_PREFIX")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
@@ -238,6 +256,16 @@ class Settings(BaseSettings):
         if self.MEMORY_SUMMARY_MAX_TOKENS >= self.MEMORY_MAX_CONTEXT_TOKENS:
             raise ValueError(
                 "MEMORY_SUMMARY_MAX_TOKENS must be smaller than MEMORY_MAX_CONTEXT_TOKENS."
+            )
+        if self.APPROVAL_AUTO_APPROVE_ENABLED:
+            raise ValueError("APPROVAL_AUTO_APPROVE_ENABLED must remain false in AI Task 12.")
+        if self.APPROVAL_EXTERNAL_EXECUTION_ENABLED:
+            raise ValueError(
+                "APPROVAL_EXTERNAL_EXECUTION_ENABLED must remain false in simulation mode."
+            )
+        if self.APPROVAL_ESCALATION_AFTER_SECONDS > self.APPROVAL_DEFAULT_TTL_SECONDS:
+            raise ValueError(
+                "APPROVAL_ESCALATION_AFTER_SECONDS must not exceed APPROVAL_DEFAULT_TTL_SECONDS."
             )
         return self
 

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.agents.service import AgentOrchestrationService
+from app.ai.approvals.service import build_approval_service
 from app.ai.demo.service import PublicVoiceDemoService, build_public_demo_service
 from app.ai.llm.service import build_chat_service
 from app.ai.memory.manager import UnifiedConversationMemoryManager
@@ -114,6 +115,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         agent_service=agent_service,
     )
     application.state.demo_service = build_public_demo_service(settings)
+    approval_service = build_approval_service(settings)
+    approval_service.attach_runtime_links(
+        graph_provider=lambda: agent_service.graph,
+        memory_manager=memory_manager,
+    )
+    application.state.approval_service = approval_service
 
     # CORS uses explicit allow_origins rather than wildcard '*' when credentials are enabled
     combined_origins = list(dict.fromkeys([*settings.CORS_ORIGINS, *settings.DEMO_ALLOWED_ORIGINS]))
@@ -128,6 +135,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "X-Request-ID",
             "X-Demo-Token",
             "X-Session-ID",
+            "X-Reviewer-Token",
         ],
         expose_headers=[
             "X-Request-ID",

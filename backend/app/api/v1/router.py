@@ -11,7 +11,17 @@ Planned v1 domain routers to be mounted in subsequent Phase 2 tasks:
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import agents, chat, demo, health, language, memory, realtime, speech
+from app.api.v1.endpoints import (
+    agents,
+    approvals,
+    chat,
+    demo,
+    health,
+    language,
+    memory,
+    realtime,
+    speech,
+)
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health.router)
@@ -22,3 +32,4 @@ api_v1_router.include_router(speech.router)
 api_v1_router.include_router(realtime.router)
 api_v1_router.include_router(demo.router)
 api_v1_router.include_router(agents.router)
+api_v1_router.include_router(approvals.router)

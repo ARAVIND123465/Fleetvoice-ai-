@@ -305,6 +305,42 @@ class UnifiedConversationMemoryManager:
         """Expose lightweight deterministic correction & verbatim ID helper to nodes."""
         return is_explicit_correction(user_text), extract_regex_logistics_entities(user_text)
 
+    def record_approval_update(
+        self,
+        *,
+        session_id: str,
+        approval_id: str,
+        action_type: str,
+        approval_status: str,
+        execution_status: str,
+        escalation_status: str,
+        decision_reason: str | None = None,
+        reviewed_at: str | None = None,
+        execution_result: dict[str, Any] | None = None,
+    ) -> None:
+        """Persist sanitized approval status into working memory (zero reviewer PII)."""
+        rec = self._store.get_session(session_id, scope="internal")
+        if rec is None:
+            return
+        with self._store.get_session_lock(session_id):
+            rec.working_memory.pending_actions = [
+                {
+                    "approval_id": approval_id,
+                    "action_type": action_type,
+                    "approval_status": approval_status,
+                    "execution_status": execution_status,
+                    "escalation_status": escalation_status,
+                    "decision_reason": (decision_reason or "")[:200] or None,
+                    "reviewed_at": reviewed_at,
+                    "simulated_reference_id": (
+                        execution_result.get("simulated_reference_id")
+                        if isinstance(execution_result, dict)
+                        else None
+                    ),
+                }
+            ]
+            rec.last_activity_epoch = int(time.time())
+
     def _authorize_internal_session(
         self,
         *,
