@@ -1,0 +1,235 @@
+// FleetVoice AI — Core Multi-Tenant DBML Schema (Phase 3, Task 02)
+// Logical design artifact only; do not execute migrations directly from this file.
+
+Table organizations {
+  id uuid [pk]
+  name text [not null]
+  slug text [unique, not null]
+  business_category text
+  country text [not null, default: 'IN']
+  timezone text [not null, default: 'Asia/Kolkata']
+  status text [not null, default: 'active']
+  onboarding_status text [not null, default: 'pending']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table organization_settings {
+  organization_id uuid [pk, ref: - organizations.id]
+  default_language text [not null, default: 'en-IN']
+  recording_enabled boolean [not null, default: false]
+  retention_days int [not null, default: 365]
+  metadata jsonb
+}
+
+Table users {
+  id uuid [pk]
+  email text [unique, not null]
+  password_hash text [not null]
+  full_name text
+  status text [not null, default: 'active']
+  email_verified_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table organization_memberships {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  user_id uuid [not null, ref: > users.id]
+  status text [not null, default: 'active']
+  joined_at timestamptz
+  indexes {
+    (organization_id, user_id) [unique]
+  }
+}
+
+Table voice_agents {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  name text [not null]
+  category text [not null]
+  status text [not null, default: 'draft']
+  current_version_id uuid
+  created_at timestamptz [not null]
+}
+
+Table agent_versions {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  voice_agent_id uuid [not null, ref: > voice_agents.id]
+  version_number int [not null]
+  system_prompt text [not null]
+  llm_provider text [not null]
+  llm_model text [not null]
+  speech_provider text [not null]
+  indexes {
+    (voice_agent_id, version_number) [unique]
+  }
+}
+
+Table drivers {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  full_name text [not null]
+  phone_e164 text [not null]
+  preferred_language text [not null, default: 'en-IN']
+  status text [not null, default: 'active']
+}
+
+Table vehicles {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  registration_number text [not null]
+  vehicle_type text [not null]
+  capacity_kg decimal(10,2)
+  status text [not null, default: 'available']
+  indexes {
+    (organization_id, registration_number) [unique]
+  }
+}
+
+Table vehicle_assignments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  driver_id uuid [not null, ref: > drivers.id]
+  vehicle_id uuid [not null, ref: > vehicles.id]
+  started_at timestamptz [not null]
+  ended_at timestamptz
+}
+
+Table customers {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  name text [not null]
+  email text
+  phone_e164 text
+  preferred_language text [default: 'en-IN']
+}
+
+Table shipments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  customer_id uuid [not null, ref: > customers.id]
+  reference_number text [not null]
+  pickup_location text [not null]
+  delivery_location text [not null]
+  priority text [not null, default: 'medium']
+  status text [not null, default: 'CREATED']
+  estimated_arrival_at timestamptz
+  actual_arrival_at timestamptz
+  indexes {
+    (organization_id, reference_number) [unique]
+  }
+}
+
+Table shipment_events {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  shipment_id uuid [not null, ref: > shipments.id]
+  event_type text [not null]
+  previous_status text
+  new_status text
+  occurred_at timestamptz [not null]
+  metadata jsonb
+}
+
+Table conversations {
+  id uuid [pk]
+  organization_id uuid [ref: > organizations.id]
+  session_scope text [not null, default: 'production']
+  session_id text [not null]
+  voice_agent_id uuid [ref: > voice_agents.id]
+  agent_version_id uuid [ref: > agent_versions.id]
+  driver_id uuid [ref: > drivers.id]
+  shipment_id uuid [ref: > shipments.id]
+  channel text [not null]
+  direction text [not null]
+  selected_language text
+  detected_language text
+  status text [not null]
+  started_at timestamptz [not null]
+  ended_at timestamptz
+}
+
+Table conversation_messages {
+  id uuid [pk]
+  organization_id uuid [ref: > organizations.id]
+  conversation_id uuid [not null, ref: > conversations.id]
+  role text [not null]
+  body text [not null]
+  language text
+  redacted_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table conversation_memory {
+  id uuid [pk]
+  organization_id uuid [ref: > organizations.id]
+  conversation_id uuid [not null, ref: > conversations.id]
+  memory_key text [not null]
+  memory_value jsonb [not null]
+  source text [not null]
+  expires_at timestamptz
+}
+
+Table incidents {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  shipment_id uuid [ref: > shipments.id]
+  vehicle_id uuid [ref: > vehicles.id]
+  driver_id uuid [ref: > drivers.id]
+  conversation_id uuid [ref: > conversations.id]
+  incident_type text [not null]
+  priority text [not null]
+  status text [not null, default: 'OPEN']
+  description text [not null]
+  created_at timestamptz [not null]
+}
+
+Table approval_requests {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  incident_id uuid [ref: > incidents.id]
+  conversation_id uuid [ref: > conversations.id]
+  action_type text [not null]
+  proposal_version int [not null, default: 1]
+  action_fingerprint text [not null]
+  payload jsonb [not null]
+  status text [not null, default: 'PENDING']
+  execution_status text [not null, default: 'not_started']
+  expires_at timestamptz [not null]
+}
+
+Table approval_decisions {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  approval_request_id uuid [not null, ref: > approval_requests.id]
+  decision text [not null]
+  reason text
+  decided_by_user_id uuid [not null, ref: > users.id]
+  decided_at timestamptz [not null]
+}
+
+Table usage_records {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  metric_type text [not null]
+  quantity decimal(14,4) [not null]
+  currency char(3) [not null, default: 'INR']
+  idempotency_key text [unique, not null]
+  recorded_at timestamptz [not null]
+}
+
+Table audit_logs {
+  id uuid [pk]
+  organization_id uuid [ref: > organizations.id]
+  actor_user_id uuid [ref: > users.id]
+  event_type text [not null]
+  entity_type text [not null]
+  entity_id uuid
+  previous_event_hash text
+  event_hash text
+  metadata jsonb
+  created_at timestamptz [not null]
+}
