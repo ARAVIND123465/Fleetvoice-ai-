@@ -4,8 +4,10 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.ai.speech.audio_validator import ENABLED_AUDIO_FORMATS
 from app.core.config import Settings, get_settings
+from app.db.health import check_async_database_health
 from app.db.session import check_database_connectivity
 from app.schemas.health import (
+    AsyncDatabaseHealthResponse,
     DatabaseHealthResponse,
     HealthStatusResponse,
     LivenessResponse,
@@ -114,6 +116,36 @@ async def get_liveness() -> LivenessResponse:
         status="alive",
         service=settings.APP_NAME,
         version=settings.APP_VERSION,
+    )
+
+
+@router.get(
+    "/database",
+    response_model=AsyncDatabaseHealthResponse,
+    summary="Async PostgreSQL health probe with latency measurement",
+    responses={
+        503: {
+            "model": AsyncDatabaseHealthResponse,
+            "description": "Enabled PostgreSQL database is unavailable.",
+        }
+    },
+)
+async def get_async_database_health(
+    request: Request,
+    response: Response,
+) -> AsyncDatabaseHealthResponse:
+    """Execute lightweight async SELECT 1 and distinguish disabled vs unavailable states."""
+    app_settings = getattr(request.app.state, "settings", None)
+    settings: Settings = app_settings if isinstance(app_settings, Settings) else get_settings()
+    result = await check_async_database_health(settings)
+    if result.status == "unavailable":
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return AsyncDatabaseHealthResponse(
+        status=result.status,
+        database=result.database,
+        connected=result.connected,
+        latency_ms=result.latency_ms,
+        timestamp=result.timestamp,
     )
 
 

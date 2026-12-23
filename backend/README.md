@@ -13,7 +13,7 @@ backend/
 │   ├── api/v1/
 │   │   ├── router.py                  # Centralized /api/v1 router (health, chat, speech, realtime)
 │   │   └── endpoints/
-│   │       ├── health.py              # /health (LLM, STT, TTS, realtime status), /health/live, /db, /ready
+│   │       ├── health.py              # /health, /health/live, /health/database (async), /health/db, /health/ready
 │   │       ├── chat.py                # POST /ai/chat & DELETE /ai/sessions/{session_id}
 │   │       ├── speech.py              # Batch STT/TTS & POST /ai/speech/converse
 │   │       └── realtime.py            # /ai/voice/realtime/{status,token} & WS /ai/voice/realtime

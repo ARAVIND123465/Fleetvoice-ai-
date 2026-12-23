@@ -22,6 +22,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.db.async_session import dispose_async_db_engine, init_async_db_engine
 from app.db.session import dispose_db_engine, init_db_engine
 from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.request_id import RequestIDMiddleware
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize SQLAlchemy engine configuration lazily and dispose pools on shutdown."""
     settings: Settings = app.state.settings
     init_db_engine(settings)
+    init_async_db_engine(settings)
     logger.info(
         "Starting %s v%s in %s mode",
         settings.APP_NAME,
@@ -50,6 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if isinstance(demo_svc, PublicVoiceDemoService):
         await demo_svc.realtime_manager.connection_manager.close_all()
     dispose_db_engine()
+    await dispose_async_db_engine()
     logger.info("Shutting down %s", settings.APP_NAME)
 
 

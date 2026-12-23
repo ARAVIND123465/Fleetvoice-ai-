@@ -110,3 +110,13 @@ class DatabaseHealthResponse(BaseModel):
     connected: bool
     pool_pre_ping: bool
     detail: str
+
+
+class AsyncDatabaseHealthResponse(BaseModel):
+    """Typed Phase 3 async PostgreSQL health response (never exposes secrets)."""
+
+    status: Literal["healthy", "disabled", "unavailable"]
+    database: Literal["postgresql"]
+    connected: bool
+    latency_ms: float | None = None
+    timestamp: str

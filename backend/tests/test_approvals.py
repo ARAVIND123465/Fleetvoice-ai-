@@ -1,5 +1,6 @@
 """Comprehensive tests for AI Task 12: Human-in-the-Loop Approval & Escalation System."""
 
+import asyncio
 import concurrent.futures
 import time
 
@@ -216,8 +217,11 @@ def test_concurrent_reviewer_decisions_single_winner() -> None:
     assert results == ["conflict", "ok"]
 
 
-@pytest.mark.asyncio
-async def test_execution_guard_idempotency_and_failure_simulation() -> None:
+def test_execution_guard_idempotency_and_failure_simulation() -> None:
+    asyncio.run(_test_execution_guard_idempotency_and_failure_simulation())
+
+
+async def _test_execution_guard_idempotency_and_failure_simulation() -> None:
     manager = ApprovalManager(_make_settings())
     _, dispatcher = manager.auth.issue_token(
         reviewer_id="rev_1", display_name="Disp", role=ReviewerRole.DISPATCHER
@@ -272,8 +276,11 @@ async def test_execution_guard_idempotency_and_failure_simulation() -> None:
     assert fail_res.status == ExecutionStatus.EXECUTION_FAILED
 
 
-@pytest.mark.asyncio
-async def test_langgraph_interrupt_and_resume_end_to_end() -> None:
+def test_langgraph_interrupt_and_resume_end_to_end() -> None:
+    asyncio.run(_test_langgraph_interrupt_and_resume_end_to_end())
+
+
+async def _test_langgraph_interrupt_and_resume_end_to_end() -> None:
     settings = _make_settings()
     manager = ApprovalManager(settings)
     graph = build_approval_interrupt_graph(interrupt_handler=manager.interrupts)
@@ -363,8 +370,16 @@ def test_expiration_escalation_and_multilingual_messages() -> None:
     _, dispatcher = manager.auth.issue_token(
         reviewer_id="rev_1", display_name="Disp", role=ReviewerRole.DISPATCHER
     )
-    with pytest.raises(ApprovalExpiredError):
+    with pytest.raises(ApprovalConflictError):
         manager.decisions.apply_approve(approval_id=req.approval_id, reviewer=dispatcher)
+
+    # Pending approval whose TTL just elapsed raises ApprovalExpiredError
+    stale_pending, _ = _create_sample_approval(manager, action_id="act_ttl_elapsed", ttl_seconds=60)
+    manager.repository.save(
+        stale_pending.model_copy(update={"expires_at_epoch": int(time.time()) - 5})
+    )
+    with pytest.raises(ApprovalExpiredError):
+        manager.decisions.apply_approve(approval_id=stale_pending.approval_id, reviewer=dispatcher)
 
     for lang in ("en-IN", "ta-IN", "hi-IN", "kn-IN"):
         assert len(get_voice_approval_message(lang, "approval_required")) > 10
@@ -451,5 +466,7 @@ def test_api_endpoints_and_memory_integration() -> None:
     # Memory manager updated without reviewer PII
     rec = mem_mgr._store.get_session(sess_id, scope="internal")
     assert rec is not None
-    assert rec.working_memory.pending_actions[0]["approval_id"] == req.approval_id
-    assert rec.working_memory.pending_actions[0]["execution_status"] == "executed_simulation"
+    assert rec.working_memory.pending_proposed_actions[0]["approval_id"] == req.approval_id
+    assert (
+        rec.working_memory.pending_proposed_actions[0]["execution_status"] == "executed_simulation"
+    )

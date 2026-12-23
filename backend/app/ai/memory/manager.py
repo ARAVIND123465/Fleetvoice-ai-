@@ -323,7 +323,7 @@ class UnifiedConversationMemoryManager:
         if rec is None:
             return
         with self._store.get_session_lock(session_id):
-            rec.working_memory.pending_actions = [
+            rec.working_memory.pending_proposed_actions = [
                 {
                     "approval_id": approval_id,
                     "action_type": action_type,
@@ -339,6 +339,7 @@ class UnifiedConversationMemoryManager:
                     ),
                 }
             ]
+            rec.working_memory.last_updated_epoch = int(time.time())
             rec.last_activity_epoch = int(time.time())
 
     def _authorize_internal_session(

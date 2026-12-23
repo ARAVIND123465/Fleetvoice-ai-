@@ -32,8 +32,13 @@ class Settings(BaseSettings):
     )
     DOCS_ENABLED: bool | None = None
 
-    # Database architecture: Synchronous SQLAlchemy 2.0 + Psycopg 3
+    # Database architecture: SQLAlchemy 2.0 (sync Psycopg 3 + async AsyncPG opt-in)
+    DATABASE_ENABLED: bool = False
     DATABASE_URL: str | None = None
+    DATABASE_POOL_SIZE: int = Field(default=5, ge=1, le=100)
+    DATABASE_MAX_OVERFLOW: int = Field(default=10, ge=0, le=100)
+    DATABASE_POOL_TIMEOUT: int = Field(default=30, ge=1, le=300)
+    DATABASE_ECHO: bool = False
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = Field(default=5433, ge=1, le=65535)
     POSTGRES_DB: str = "fleetvoice_db"
@@ -283,6 +288,31 @@ class Settings(BaseSettings):
             return self.DATABASE_URL
         return URL.create(
             drivername="postgresql+psycopg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD or None,
+            host=self.POSTGRES_HOST,
+            port=self.POSTGRES_PORT,
+            database=self.POSTGRES_DB,
+        )
+
+    @property
+    def async_sqlalchemy_database_url(self) -> URL | str:
+        """Return async SQLAlchemy URL (AsyncPG for PostgreSQL, aiosqlite for SQLite)."""
+        if self.DATABASE_URL:
+            raw = self.DATABASE_URL.strip()
+            if raw.startswith("postgresql+psycopg://"):
+                return raw.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
+            if raw.startswith("postgresql://"):
+                return raw.replace("postgresql://", "postgresql+asyncpg://", 1)
+            if raw.startswith("postgres://"):
+                return raw.replace("postgres://", "postgresql+asyncpg://", 1)
+            if raw.startswith("sqlite+pysqlite://"):
+                return raw.replace("sqlite+pysqlite://", "sqlite+aiosqlite://", 1)
+            if raw.startswith("sqlite://"):
+                return raw.replace("sqlite://", "sqlite+aiosqlite://", 1)
+            return raw
+        return URL.create(
+            drivername="postgresql+asyncpg",
             username=self.POSTGRES_USER,
             password=self.POSTGRES_PASSWORD or None,
             host=self.POSTGRES_HOST,

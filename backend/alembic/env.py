@@ -1,9 +1,12 @@
-"""Alembic migration environment configured for synchronous SQLAlchemy 2.0 + Psycopg 3."""
+"""Alembic migration environment supporting async SQLAlchemy 2.x (AsyncPG)."""
 
+import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, pool
+from sqlalchemy import pool
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import app.models  # noqa: F401  # Registers future ORM models onto Base.metadata
 from app.core.config import get_settings
@@ -18,9 +21,9 @@ target_metadata = Base.metadata
 
 
 def get_database_url() -> str:
-    """Resolve runtime SQLAlchemy URL directly from Pydantic Settings."""
+    """Resolve runtime async SQLAlchemy URL directly from Pydantic Settings."""
     settings = get_settings()
-    url = settings.sqlalchemy_database_url
+    url = settings.async_sqlalchemy_database_url
     return url if isinstance(url, str) else url.render_as_string(hide_password=False)
 
 
@@ -40,23 +43,35 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
-    """Run migrations in 'online' mode using an explicit engine cleanly."""
-    connectable = create_engine(
-        get_database_url(),
+def do_run_migrations(connection: Connection) -> None:
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        compare_server_default=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+async def run_async_migrations() -> None:
+    """Run migrations in 'online' mode using an async SQLAlchemy engine."""
+    section = config.get_section(config.config_ini_section, {})
+    section["sqlalchemy.url"] = get_database_url()
+    connectable = async_engine_from_config(
+        section,
+        prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
 
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            compare_type=True,
-            compare_server_default=True,
-        )
+    async with connectable.connect() as connection:
+        await connection.run_sync(do_run_migrations)
 
-        with context.begin_transaction():
-            context.run_migrations()
+    await connectable.dispose()
+
+
+def run_migrations_online() -> None:
+    asyncio.run(run_async_migrations())
 
 
 if context.is_offline_mode():
