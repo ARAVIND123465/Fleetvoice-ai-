@@ -5,6 +5,15 @@ from app.models.agent_language import AgentLanguage
 from app.models.agent_template import AgentTemplate
 from app.models.agent_tool import AgentTool
 from app.models.agent_version import AgentVersion, AgentVersionStatus
+from app.models.customer import (
+    ContactChannel,
+    Customer,
+    CustomerAddress,
+    CustomerStatus,
+    CustomerType,
+)
+from app.models.delivery_confirmation import DeliveryConfirmation
+from app.models.delivery_exception import DeliveryException
 from app.models.depot import Depot
 from app.models.driver import (
     Driver,
@@ -28,6 +37,17 @@ from app.models.platform_admin import (
 )
 from app.models.role import Role
 from app.models.role_permission import RolePermission
+from app.models.shipment import (
+    Shipment,
+    ShipmentNumberCounter,
+    ShipmentPriority,
+    ShipmentStatus,
+    ShipmentType,
+)
+from app.models.shipment_assignment import ShipmentAssignment
+from app.models.shipment_eta import ShipmentETAHistory
+from app.models.shipment_event import ShipmentEvent
+from app.models.shipment_stop import ShipmentStop, StopStatus, StopType
 from app.models.user import User, UserStatus
 from app.models.vehicle import (
     FuelType,
@@ -57,6 +77,13 @@ __all__ = [
     "AgentVersion",
     "AgentVersionStatus",
     "AssignmentStatus",
+    "ContactChannel",
+    "Customer",
+    "CustomerAddress",
+    "CustomerStatus",
+    "CustomerType",
+    "DeliveryConfirmation",
+    "DeliveryException",
     "Depot",
     "Driver",
     "DriverAdminStatus",
@@ -85,6 +112,17 @@ __all__ = [
     "PlatformRolePermission",
     "Role",
     "RolePermission",
+    "Shipment",
+    "ShipmentAssignment",
+    "ShipmentETAHistory",
+    "ShipmentEvent",
+    "ShipmentNumberCounter",
+    "ShipmentPriority",
+    "ShipmentStatus",
+    "ShipmentStop",
+    "ShipmentType",
+    "StopStatus",
+    "StopType",
     "User",
     "UserStatus",
     "Vehicle",
