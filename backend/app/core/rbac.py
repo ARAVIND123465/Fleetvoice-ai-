@@ -1,0 +1,264 @@
+"""Default RBAC permission catalog, role matrix & idempotent seeding helpers."""
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.permission import Permission
+from app.models.platform_admin import PlatformPermission
+from app.models.role import Role
+from app.models.role_permission import RolePermission
+
+# Complete FleetVoice AI permission catalog (Section 9)
+PERMISSION_CATALOG: tuple[tuple[str, str, str, str], ...] = (
+    ("dashboard.read", "Read Dashboard", "dashboard", "read"),
+    ("organization.read", "Read Organization", "organization", "read"),
+    ("organization.update", "Update Organization", "organization", "update"),
+    ("organization.archive", "Archive Organization", "organization", "archive"),
+    ("organization.settings.manage", "Manage Organization Settings", "organization", "settings"),
+    ("members.read", "Read Members", "members", "read"),
+    ("members.invite", "Invite Members", "members", "invite"),
+    ("members.update", "Update Members", "members", "update"),
+    ("members.remove", "Remove Members", "members", "remove"),
+    ("members.roles.assign", "Assign Member Roles", "members", "roles_assign"),
+    ("roles.read", "Read Roles", "roles", "read"),
+    ("roles.create", "Create Roles", "roles", "create"),
+    ("roles.update", "Update Roles", "roles", "update"),
+    ("roles.delete", "Delete Roles", "roles", "delete"),
+    ("permissions.read", "Read Permissions", "permissions", "read"),
+    ("agents.read", "Read Voice Agents", "agents", "read"),
+    ("agents.create", "Create Voice Agents", "agents", "create"),
+    ("agents.update", "Update Voice Agents", "agents", "update"),
+    ("agents.delete", "Delete Voice Agents", "agents", "delete"),
+    ("agents.test", "Test Voice Agents", "agents", "test"),
+    ("agents.publish", "Publish Voice Agents", "agents", "publish"),
+    ("calls.read", "Read Calls", "calls", "read"),
+    ("calls.initiate", "Initiate Calls", "calls", "initiate"),
+    ("calls.end", "End Calls", "calls", "end"),
+    ("calls.transcripts.read", "Read Transcripts", "calls", "transcripts_read"),
+    ("calls.recordings.read", "Read Recordings", "calls", "recordings_read"),
+    ("drivers.read", "Read Drivers", "drivers", "read"),
+    ("drivers.create", "Create Drivers", "drivers", "create"),
+    ("drivers.update", "Update Drivers", "drivers", "update"),
+    ("drivers.delete", "Delete Drivers", "drivers", "delete"),
+    ("vehicles.read", "Read Vehicles", "vehicles", "read"),
+    ("vehicles.create", "Create Vehicles", "vehicles", "create"),
+    ("vehicles.update", "Update Vehicles", "vehicles", "update"),
+    ("vehicles.delete", "Delete Vehicles", "vehicles", "delete"),
+    ("shipments.read", "Read Shipments", "shipments", "read"),
+    ("shipments.create", "Create Shipments", "shipments", "create"),
+    ("shipments.update", "Update Shipments", "shipments", "update"),
+    ("shipments.cancel", "Cancel Shipments", "shipments", "cancel"),
+    ("incidents.read", "Read Incidents", "incidents", "read"),
+    ("incidents.create", "Create Incidents", "incidents", "create"),
+    ("incidents.update", "Update Incidents", "incidents", "update"),
+    ("incidents.assign", "Assign Incidents", "incidents", "assign"),
+    ("incidents.resolve", "Resolve Incidents", "incidents", "resolve"),
+    ("workflows.read", "Read Workflows", "workflows", "read"),
+    ("workflows.create", "Create Workflows", "workflows", "create"),
+    ("workflows.update", "Update Workflows", "workflows", "update"),
+    ("workflows.execute", "Execute Workflows", "workflows", "execute"),
+    ("workflows.delete", "Delete Workflows", "workflows", "delete"),
+    ("approvals.read", "Read Approvals", "approvals", "read"),
+    ("approvals.approve", "Approve Requests", "approvals", "approve"),
+    ("approvals.reject", "Reject Requests", "approvals", "reject"),
+    ("knowledge.read", "Read Knowledge Base", "knowledge", "read"),
+    ("knowledge.create", "Create Knowledge Docs", "knowledge", "create"),
+    ("knowledge.update", "Update Knowledge Docs", "knowledge", "update"),
+    ("knowledge.delete", "Delete Knowledge Docs", "knowledge", "delete"),
+    ("integrations.read", "Read Integrations", "integrations", "read"),
+    ("integrations.manage", "Manage Integrations", "integrations", "manage"),
+    ("analytics.read", "Read Analytics", "analytics", "read"),
+    ("analytics.export", "Export Analytics", "analytics", "export"),
+    ("billing.read", "Read Billing", "billing", "read"),
+    ("billing.manage", "Manage Billing", "billing", "manage"),
+    ("audit.read", "Read Audit Logs", "audit", "read"),
+    ("audit.export", "Export Audit Logs", "audit", "export"),
+)
+
+ALL_PERMISSION_CODES: frozenset[str] = frozenset(item[0] for item in PERMISSION_CATALOG)
+
+PLATFORM_PERMISSION_CATALOG: tuple[tuple[str, str], ...] = (
+    ("platform.organizations.read", "View organization metadata"),
+    ("platform.organizations.suspend", "Suspend or reactivate organizations"),
+    ("platform.subscriptions.manage", "Manage tenant subscriptions"),
+    ("platform.monitoring.read", "View platform health and provider usage"),
+    ("platform.settings.manage", "Manage global platform settings"),
+    ("platform.audit.read", "View platform administrative audit logs"),
+)
+
+DEFAULT_ORG_ROLES: dict[str, tuple[str, str, frozenset[str]]] = {
+    "organization-owner": (
+        "Organization Owner",
+        "Full organization governance, team, settings, billing, and archival.",
+        ALL_PERMISSION_CODES,
+    ),
+    "company-admin": (
+        "Company Admin",
+        "Team, voice agents, fleet, shipments, workflows, and operational settings.",
+        frozenset(
+            code
+            for code in ALL_PERMISSION_CODES
+            if code not in {"organization.archive", "billing.manage"}
+        ),
+    ),
+    "fleet-manager": (
+        "Fleet Manager",
+        "Drivers, vehicles, shipments, incidents, authorized agents, and analytics.",
+        frozenset(
+            {
+                "dashboard.read",
+                "organization.read",
+                "drivers.read",
+                "drivers.create",
+                "drivers.update",
+                "drivers.delete",
+                "vehicles.read",
+                "vehicles.create",
+                "vehicles.update",
+                "vehicles.delete",
+                "shipments.read",
+                "shipments.create",
+                "shipments.update",
+                "shipments.cancel",
+                "incidents.read",
+                "incidents.create",
+                "incidents.update",
+                "incidents.assign",
+                "incidents.resolve",
+                "agents.read",
+                "agents.test",
+                "calls.read",
+                "approvals.read",
+                "approvals.approve",
+                "approvals.reject",
+                "analytics.read",
+            }
+        ),
+    ),
+    "dispatcher": (
+        "Dispatcher",
+        "Shipment operations, call initiation, status updates, and incident creation.",
+        frozenset(
+            {
+                "dashboard.read",
+                "drivers.read",
+                "vehicles.read",
+                "shipments.read",
+                "shipments.update",
+                "calls.read",
+                "calls.initiate",
+                "calls.end",
+                "incidents.read",
+                "incidents.create",
+                "incidents.update",
+                "approvals.read",
+                "approvals.approve",
+                "approvals.reject",
+            }
+        ),
+    ),
+    "operations-executive": (
+        "Operations Executive",
+        "Assigned operational activities, incident updates, and workflows.",
+        frozenset(
+            {
+                "dashboard.read",
+                "shipments.read",
+                "shipments.update",
+                "incidents.read",
+                "incidents.update",
+                "workflows.read",
+                "workflows.execute",
+                "approvals.read",
+            }
+        ),
+    ),
+    "analyst": (
+        "Analyst",
+        "Analytics, operational reports, and approved exports.",
+        frozenset(
+            {
+                "dashboard.read",
+                "analytics.read",
+                "analytics.export",
+                "shipments.read",
+                "incidents.read",
+            }
+        ),
+    ),
+    "viewer": (
+        "Viewer",
+        "Read-only access to explicitly authorized dashboards and operations.",
+        frozenset({"dashboard.read", "shipments.read", "incidents.read"}),
+    ),
+}
+
+
+async def seed_permission_catalog(session: AsyncSession) -> dict[str, Permission]:
+    """Idempotently populate global permissions and platform permissions."""
+    existing = {p.code: p for p in (await session.execute(select(Permission))).scalars().all()}
+    for code, name, module, action in PERMISSION_CATALOG:
+        if code not in existing:
+            perm = Permission(code=code, name=name, module=module, action=action)
+            session.add(perm)
+            existing[code] = perm
+
+    existing_platform = {
+        p.code for p in (await session.execute(select(PlatformPermission))).scalars().all()
+    }
+    for code, desc in PLATFORM_PERMISSION_CATALOG:
+        if code not in existing_platform:
+            session.add(PlatformPermission(code=code, description=desc))
+
+    await session.flush()
+    return existing
+
+
+async def seed_default_org_roles(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+) -> dict[str, Role]:
+    """Idempotently create the 7 protected system roles & permission links for an org."""
+    perms = await seed_permission_catalog(session)
+    existing_roles = {
+        r.slug: r
+        for r in (
+            await session.execute(select(Role).where(Role.organization_id == organization_id))
+        )
+        .scalars()
+        .all()
+    }
+
+    for slug, (name, desc, codes) in DEFAULT_ORG_ROLES.items():
+        role = existing_roles.get(slug)
+        if role is None:
+            role = Role(
+                organization_id=organization_id,
+                name=name,
+                slug=slug,
+                description=desc,
+                is_system_role=True,
+                is_active=True,
+            )
+            session.add(role)
+            await session.flush()
+            existing_roles[slug] = role
+
+        existing_links = set(
+            (
+                await session.execute(
+                    select(RolePermission.permission_id).where(RolePermission.role_id == role.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for code in codes:
+            perm = perms[code]
+            if perm.id not in existing_links:
+                session.add(RolePermission(role_id=role.id, permission_id=perm.id))
+
+    await session.flush()
+    return existing_roles
