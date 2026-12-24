@@ -16,6 +16,7 @@ from app.api.v1.endpoints import (
     approvals,
     chat,
     demo,
+    fleet,
     health,
     language,
     memory,
@@ -33,6 +34,7 @@ api_v1_router.include_router(organizations.router)
 api_v1_router.include_router(organization_settings.router)
 api_v1_router.include_router(rbac.router)
 api_v1_router.include_router(voice_agents.router)
+api_v1_router.include_router(fleet.router)
 api_v1_router.include_router(chat.router)
 api_v1_router.include_router(memory.router)
 api_v1_router.include_router(language.router)
