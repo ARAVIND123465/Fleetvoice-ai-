@@ -48,7 +48,9 @@ class VehicleAssignment(Base):
             "assignment_status IN ('SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED')",
             name="valid_assignment_status",
         ),
-        Index("ix_assignments_org_driver_status", "organization_id", "driver_id", "assignment_status"),
+        Index(
+            "ix_assignments_org_driver_status", "organization_id", "driver_id", "assignment_status"
+        ),
         Index(
             "ix_assignments_org_vehicle_status",
             "organization_id",

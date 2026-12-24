@@ -454,7 +454,9 @@ async def patch_vehicle_status(
     return VehicleResponse.model_validate(v)
 
 
-@router.post("/vehicles/{vehicle_id}/locations", response_model=LocationEventResponse, status_code=201)
+@router.post(
+    "/vehicles/{vehicle_id}/locations", response_model=LocationEventResponse, status_code=201
+)
 async def post_vehicle_location(
     vehicle_id: uuid.UUID,
     payload: LocationCreateRequest,

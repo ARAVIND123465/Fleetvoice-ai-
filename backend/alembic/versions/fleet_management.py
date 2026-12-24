@@ -93,7 +93,9 @@ def upgrade() -> None:
         sa.Column("phone_number", sa.String(length=32), nullable=True),
         sa.Column("alternate_phone_number", sa.String(length=32), nullable=True),
         sa.Column("email", sa.String(length=254), nullable=True),
-        sa.Column("preferred_language", sa.String(length=10), nullable=False, server_default="en-IN"),
+        sa.Column(
+            "preferred_language", sa.String(length=10), nullable=False, server_default="en-IN"
+        ),
         sa.Column("secondary_language", sa.String(length=10), nullable=True),
         sa.Column("employment_type", sa.String(length=30), nullable=False),
         sa.Column("home_depot_id", sa.Uuid(as_uuid=True), nullable=True),

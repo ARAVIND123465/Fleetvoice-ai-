@@ -179,9 +179,7 @@ class FleetService:
                 message=f"Driver code '{driver.driver_code}' already exists.",
             ) from exc
 
-    async def get_driver(
-        self, *, organization_id: uuid.UUID, driver_id: uuid.UUID
-    ) -> Driver:
+    async def get_driver(self, *, organization_id: uuid.UUID, driver_id: uuid.UUID) -> Driver:
         driver = (
             await self._session.execute(
                 select(Driver).where(
@@ -192,9 +190,7 @@ class FleetService:
             )
         ).scalar_one_or_none()
         if driver is None:
-            raise AppAPIError(
-                status_code=404, code="DRIVER_NOT_FOUND", message="Driver not found."
-            )
+            raise AppAPIError(status_code=404, code="DRIVER_NOT_FOUND", message="Driver not found.")
         return driver
 
     async def update_driver(
@@ -327,9 +323,7 @@ class FleetService:
                 message="Vehicle code or normalized registration number already exists.",
             ) from exc
 
-    async def get_vehicle(
-        self, *, organization_id: uuid.UUID, vehicle_id: uuid.UUID
-    ) -> Vehicle:
+    async def get_vehicle(self, *, organization_id: uuid.UUID, vehicle_id: uuid.UUID) -> Vehicle:
         vehicle = (
             await self._session.execute(
                 select(Vehicle).where(
@@ -390,7 +384,8 @@ class FleetService:
                 select(VehicleMaintenanceRecord.id).where(
                     VehicleMaintenanceRecord.organization_id == organization_id,
                     VehicleMaintenanceRecord.vehicle_id == vehicle_id,
-                    VehicleMaintenanceRecord.maintenance_status == MaintenanceStatus.IN_PROGRESS.value,
+                    VehicleMaintenanceRecord.maintenance_status
+                    == MaintenanceStatus.IN_PROGRESS.value,
                 )
             )
         ).scalar_one_or_none()
@@ -561,9 +556,7 @@ class FleetService:
             )
         rec.maintenance_status = MaintenanceStatus.IN_PROGRESS.value
         rec.started_at = _utc_now()
-        vehicle = await self.get_vehicle(
-            organization_id=organization_id, vehicle_id=rec.vehicle_id
-        )
+        vehicle = await self.get_vehicle(organization_id=organization_id, vehicle_id=rec.vehicle_id)
         if vehicle.operational_status != VehicleOperationalStatus.BREAKDOWN.value:
             vehicle.operational_status = VehicleOperationalStatus.UNDER_MAINTENANCE.value
         await self._session.commit()
@@ -587,9 +580,7 @@ class FleetService:
             )
         rec.maintenance_status = MaintenanceStatus.COMPLETED.value
         rec.completed_at = _utc_now()
-        vehicle = await self.get_vehicle(
-            organization_id=organization_id, vehicle_id=rec.vehicle_id
-        )
+        vehicle = await self.get_vehicle(organization_id=organization_id, vehicle_id=rec.vehicle_id)
         # Preserve BREAKDOWN if another blocking condition remains
         if vehicle.operational_status == VehicleOperationalStatus.UNDER_MAINTENANCE.value:
             vehicle.operational_status = VehicleOperationalStatus.AVAILABLE.value
