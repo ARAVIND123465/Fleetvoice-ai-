@@ -5,6 +5,15 @@ from app.models.agent_language import AgentLanguage
 from app.models.agent_template import AgentTemplate
 from app.models.agent_tool import AgentTool
 from app.models.agent_version import AgentVersion, AgentVersionStatus
+from app.models.call_analytics import CallMetric, CallOutcome, ConversationSummary
+from app.models.conversation import (
+    CallSession,
+    CallStatus,
+    Conversation,
+    ConversationParticipant,
+    ExecutionMode,
+)
+from app.models.conversation_message import CallEvent, ConversationMessage, Transcript
 from app.models.customer import (
     ContactChannel,
     Customer,
@@ -77,7 +86,16 @@ __all__ = [
     "AgentVersion",
     "AgentVersionStatus",
     "AssignmentStatus",
+    "CallEvent",
+    "CallMetric",
+    "CallOutcome",
+    "CallSession",
+    "CallStatus",
     "ContactChannel",
+    "Conversation",
+    "ConversationMessage",
+    "ConversationParticipant",
+    "ConversationSummary",
     "Customer",
     "CustomerAddress",
     "CustomerStatus",
@@ -90,6 +108,7 @@ __all__ = [
     "DriverAvailabilityStatus",
     "DriverStatusHistory",
     "EmploymentType",
+    "ExecutionMode",
     "FuelType",
     "InvitationStatus",
     "LocationSource",
@@ -123,6 +142,7 @@ __all__ = [
     "ShipmentType",
     "StopStatus",
     "StopType",
+    "Transcript",
     "User",
     "UserStatus",
     "Vehicle",
